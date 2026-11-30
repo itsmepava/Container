@@ -42,13 +42,13 @@ type FleetPlan struct {
 func (p FleetPlan) Status() [2]string {
 	switch {
 	case len(p.Fit) == 0:
-		return [2]string{"Nothing allowed in", "b-bad"}
+		return [2]string{"Nothing allowed in", "red"}
 	case p.Margin <= 0:
-		return [2]string{"Below break-even", "b-warn"}
+		return [2]string{"Below break-even", "amber"}
 	case p.Best:
-		return [2]string{"Best · convert", "b-best"}
+		return [2]string{"Best fit", "best"}
 	}
-	return [2]string{"Profitable", "b-ok"}
+	return [2]string{"Profitable", "green"}
 }
 
 // RejGroup is rejected lots sharing a reason.

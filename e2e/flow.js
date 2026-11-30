@@ -30,6 +30,8 @@ async function forwarderLogin(phone) {
 
 async function signIn(browser, email) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
+  // Guided tours are tested on their own; keep them out of the way here.
+  await ctx.addInitScript(() => { try { localStorage.setItem('eimsky:notour', '1'); } catch (e) {} });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept());
   page.on('pageerror', e => { throw e; });

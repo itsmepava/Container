@@ -335,6 +335,7 @@ type Page struct {
 	Now     time.Time
 	Path    string
 	Query   url.Values
+	View    string // template name, e.g. "ops/plan"; picks the page tour
 	D       any
 }
 
@@ -373,6 +374,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, p *
 	if p.Flash == nil {
 		p.Flash = s.takeFlash(w, r)
 	}
+	p.View = name
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	layout := p.Layout
 	if layout == "" {

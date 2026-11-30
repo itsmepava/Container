@@ -173,6 +173,10 @@ func (l CargoLine) Validate() error {
 	if l.KgEach <= 0 {
 		return fmt.Errorf("enter the weight of each piece in kg")
 	}
+	if l.CBM() < 0.01 {
+		return fmt.Errorf("%d × (%g × %g × %g cm) is under 0.01 CBM. Sizes are in centimetres: a typical carton is about 60 × 40 × 40 cm, a fabric roll about 160 × 30 × 30 cm",
+			l.Pieces, l.LengthCm, l.WidthCm, l.HeightCm)
+	}
 	return nil
 }
 

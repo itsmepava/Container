@@ -7,7 +7,7 @@
 {{template "csrf" .CSRF}}
 <div class="grid cols-main">
   <div class="stack">
-    <section class="card">
+    <section class="card" data-tour="book-lane">
       <h2 style="margin-bottom:14px">1 · Lane and sailing</h2>
       <div class="form-row">
         <div class="field" style="margin:0"><label for="from">From</label>
@@ -18,7 +18,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" data-tour="book-cargo">
       <div class="card-head" style="margin-bottom:6px"><h2>2 · Cargo: dimensions and HS code</h2><span class="pill green">CBM calculated</span></div>
       <div class="table-wrap">
       <table id="cargo" class="cargo">
@@ -37,7 +37,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" data-tour="book-cat">
       <h2 style="margin-bottom:14px">3 · Container type and cargo category</h2>
       <div class="form-row">
         <div class="field" id="box-wrap">{{template "box-select" .}}</div>
@@ -82,7 +82,8 @@
 {{if not $q}}
 {{else if not $f.Touched}}<div class="alert info">Add your cargo lines and we'll check them against this container as you type.</div>
 {{else if $q.AllPassed}}<div class="alert good">All checks passed: HS codes valid, category allowed in this container, fits remaining space, before CFS cut-off.</div>
-{{else}}<div class="alert {{if $q.Problems}}bad{{else}}warn{{end}}"><div>{{if $q.Problems}}<b>Fix these to book:</b>{{else}}<b>Heads up:</b>{{end}}<ul>{{range $q.Problems}}<li>{{.}}</li>{{end}}{{range $q.Warnings}}<li>{{.}}</li>{{end}}</ul></div></div>
+{{else if or $q.Problems $q.Warnings}}<div class="alert {{if $q.Problems}}bad{{else}}warn{{end}}"><div>{{if $q.Problems}}<b>Fix these to book:</b>{{else}}<b>Heads up:</b>{{end}}<ul>{{range $q.Problems}}<li>{{.}}</li>{{end}}{{range $q.Warnings}}<li>{{.}}</li>{{end}}</ul></div></div>
+{{else}}<div class="alert info">Finish a cargo line (HS code, cartons, size in cm and kg each) and we'll check it against this container.</div>
 {{end}}
 {{end}}
 
@@ -100,7 +101,7 @@
   <div class="card">{{template "empty" (dict "Title" "No open sailings right now" "Body" "Bookings for the next week open soon. Check back, or choose another lane.")}}</div>
 {{else}}
   {{$v := $f.Sailing.Vessel}}
-  <div class="card accent">
+  <div class="card accent" data-tour="book-space">
     <div class="card-band eyebrow">Selected container · {{$f.Sailing.Label}}</div>
     <div class="row" style="align-items:baseline;gap:10px"><span class="big num">{{n1 $q.Space.Free}}</span><span class="muted">CBM remaining in {{$f.BoxCode}}</span></div>
     <div class="meter" style="margin:14px 0 6px"><span style="width:{{pctw $q.Space.FillPct}}"></span></div>
@@ -124,7 +125,7 @@
   {{if and (gt $q.CBM 0.0) (not $q.Fits) $q.CanBook}}
   <label class="check card tight warn" style="margin:0"><input type="checkbox" name="overflow" required {{if $f.AllowOverflow}}checked{{end}}> <span>Book anyway. Eimsky will offer the next sailing or co-loading, and my cost cap stays the same.</span></label>
   {{end}}
-  <button class="btn primary lg block" type="submit" {{if not (and $q.CanBook $f.Approved)}}disabled{{end}}>Book <span id="book-cbm">{{cbm $q.CBM}}</span> CBM</button>
+  <button class="btn primary lg block" type="submit" data-tour="book-btn" {{if not (and $q.CanBook $f.Approved)}}disabled{{end}}>Book <span id="book-cbm">{{cbm $q.CBM}}</span> CBM</button>
   {{if not $f.Approved}}<p class="why center">Booking opens once Eimsky approves your factory.</p>
   {{else if not $q.CanBook}}<p class="why center">{{if eq $q.CBM 0.0}}Add at least one complete cargo line (HS code, pieces, size and weight) to book.{{else}}Fix the items listed under “Container type and cargo category” to book.{{end}}</p>{{end}}
   <div>

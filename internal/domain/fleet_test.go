@@ -17,7 +17,7 @@ func TestPlanFleet(t *testing.T) {
 	if best != 2 || !plans[2].Best {
 		t.Fatalf("best = %d", best)
 	}
-	if l, c := plans[2].Status()[0], plans[2].Status()[1]; l != "Best · convert" || c != "b-best" {
+	if l, c := plans[2].Status()[0], plans[2].Status()[1]; l != "Best fit" || c != "best" {
 		t.Fatalf("status %s %s", l, c)
 	}
 	// 45HC takes everything: 66.2 CBM, margin 66.2 × 45 − 2600.

@@ -185,6 +185,16 @@ func (p *Planner) MaxLen() float64 {
 
 func (p *Planner) CanLock() bool { return len(p.Blockers) == 0 }
 
+// HasPendingMoves reports whether any lot waits for a shipper's answer.
+func (p *Planner) HasPendingMoves() bool {
+	for _, l := range p.All {
+		if l.PendingMove != nil {
+			return true
+		}
+	}
+	return false
+}
+
 func (p *Planner) PrimaryBox() *PlannedBox {
 	if len(p.Boxes) == 0 {
 		return nil

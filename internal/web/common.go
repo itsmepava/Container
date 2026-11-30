@@ -12,6 +12,8 @@ import (
 
 func (s *Server) commonRoutes(r chi.Router) {
 	r.Get("/notifications", s.notifications)
+	r.Post("/tour/seen", s.tourSeen)
+	r.Post("/tour/reset", s.tourReset)
 	r.Get("/notifications/count", s.notificationCount)
 	r.Post("/notifications/read", s.notificationsRead)
 	r.Get("/notifications/{id}", s.notificationOpen)
@@ -167,4 +169,22 @@ func (s *Server) hsSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
+}
+
+// tourSeen records a finished or skipped guided tour (called by tour.js).
+func (s *Server) tourSeen(w http.ResponseWriter, r *http.Request) {
+	if err := s.app.MarkTourSeen(r.Context(), userOf(r).ID, r.FormValue("key")); err != nil {
+		http.Error(w, "bad tour", http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// tourReset shows every guided tour again.
+func (s *Server) tourReset(w http.ResponseWriter, r *http.Request) {
+	if err := s.app.ResetTours(r.Context(), userOf(r).ID); err != nil {
+		http.Error(w, "failed", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

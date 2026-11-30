@@ -14,7 +14,7 @@
 </div>
 
 {{if $d.Cards}}
-<div class="card flush" style="margin-bottom:16px">
+<div class="card flush" style="margin-bottom:16px" data-tour="pools-table">
   <div class="table-wrap"><table class="table-card">
     <thead><tr><th>Lane</th><th>Box</th><th class="right">Shippers</th><th>Fill</th><th class="right">CBM</th><th>Plan locks</th><th>Status</th><th></th></tr></thead>
     <tbody>
@@ -70,7 +70,7 @@
   <aside class="stack">
     {{if eq $s.Status "open"}}
     <section class="card">
-      <h2 style="margin-bottom:10px">Decide for this sailing</h2>
+      <h2 style="margin-bottom:10px" data-tour="pools-decide">Decide for this sailing</h2>
       {{if $p.Below}}<div class="alert warn" style="margin-bottom:10px">{{pct $p.PrimaryFill}} full, below the {{pct $p.Threshold}} own-box threshold: co-load, a smaller box or rolling to the next sailing is recommended.</div>{{end}}
       {{if $p.PoolOptions}}
       <div class="stack-sm">

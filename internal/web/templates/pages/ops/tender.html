@@ -10,7 +10,7 @@
 
 <div class="grid cols-main">
 <div class="stack">
-  <section class="card flush">
+  <section class="card flush" data-tour="t-bids">
     <div class="card-head" style="padding:18px 20px 0">
       <div><div class="eyebrow {{if eq $t.Status "open"}}{{else}}muted{{end}}">{{if eq $t.Status "open"}}Bids close {{dt $t.ClosesAt}} · <span data-countdown="{{iso $t.ClosesAt}}"></span> left{{else}}Bids closed {{dt $t.ClosesAt}}{{end}}</div>
         <h2 style="margin-top:4px">{{len $v.Bids}} sealed bid{{if ne (len $v.Bids) 1}}s{{end}} · all-in USD per container</h2>
@@ -39,7 +39,7 @@
   </section>
 
   {{if $v.Selected}}
-  <section class="card flush">
+  <section class="card flush" data-tour="t-split">
     <div class="card-head" style="padding:18px 20px 0"><h2>Per shipper, if awarded to {{$v.Selected.Bid.CompanyName}}</h2><span class="muted small">Split by W/M · fee USD {{n2 $v.FeePerWM}} per W/M{{if gt $v.HandlingCents 0}} + USD {{money $v.HandlingCents}} per booking{{end}}</span></div>
     <div class="table-wrap"><table class="table-card">
       <thead><tr><th>Shipper</th><th class="right">W/M</th><th class="right">Freight</th><th class="right">Fee</th><th class="right">Total</th><th class="right">Cap</th><th class="right">All-in / W/M</th><th>Docs</th></tr></thead>
@@ -82,7 +82,7 @@
   </section>
   {{else if $v.Selected}}
   {{$s := $v.Selected}}{{$isAuto := and $v.AutoPick (eq $s.Bid.ID $v.AutoPick.Bid.ID)}}
-  <section class="card {{if $isAuto}}accent{{else}}warn{{end}}">
+  <section class="card {{if $isAuto}}accent{{else}}warn{{end}}" data-tour="t-award">
     {{if $isAuto}}
       <div class="card-band eyebrow">Billing preview if awarded to {{$s.Bid.CompanyName}}</div>
     {{else}}

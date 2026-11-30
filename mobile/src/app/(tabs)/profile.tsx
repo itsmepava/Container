@@ -2,12 +2,14 @@ import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { Banner, Body, Button, Card, Check, Field, H2, KV, Screen } from '@/components/ui';
+import { WelcomeTour } from '@/components/WelcomeTour';
 import { api, Lane } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { registerForPush } from '@/lib/push';
 
 export default function Profile() {
   const { me, refresh, signOut } = useAuth();
+  const [tour, setTour] = useState(false);
   const [name, setName] = useState(me?.user.name ?? '');
   const [email, setEmail] = useState(me?.user.email ?? '');
   const [lanes, setLanes] = useState<Lane[]>([]);
@@ -67,6 +69,8 @@ export default function Profile() {
         <Button title="Turn on tender notifications" kind="secondary" loading={busy === 'push'}
           onPress={() => run('push', async () => { const why = await registerForPush(); if (why) throw new Error(why); return 'Notifications are on for this phone.'; })} />
       ) : null}
+      <Button title="Show the welcome tour" kind="ghost" testID="show-tour" onPress={() => setTour(true)} style={{ marginBottom: 8 }} />
+      {tour ? <WelcomeTour open onClose={() => setTour(false)} /> : null}
       <Button title="Sign out" kind="danger" onPress={signOut} />
       <Body small muted style={{ textAlign: 'center' }}>Eimsky Forwarder · times shown in Colombo time</Body>
     </Screen>

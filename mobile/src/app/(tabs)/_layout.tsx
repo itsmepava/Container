@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { api } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
+import { WelcomeTour } from '@/components/WelcomeTour';
 
 function Bell() {
   const t = useTheme();
@@ -32,6 +33,8 @@ export default function TabsLayout() {
   const t = useTheme();
   const icon = (name: keyof typeof Ionicons.glyphMap) => ({ color, size }: { color: any; size: number }) => <Ionicons name={name} color={color} size={size} />;
   return (
+    <>
+    <WelcomeTour />
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: t.primary,
@@ -46,5 +49,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="awarded" options={{ title: 'Awarded', tabBarIcon: icon('trophy-outline') }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: icon('person-circle-outline') }} />
     </Tabs>
+    </>
   );
 }

@@ -327,3 +327,15 @@ document.addEventListener("input", function (e) {
     });
   });
 })();
+
+// Load planner: clicking a container option row shows its load.
+document.addEventListener("click", function (e) {
+  var row = e.target.closest("tr[data-opt]");
+  if (!row) return;
+  var box = row.closest("[data-opts]");
+  box.querySelectorAll("tr[data-opt]").forEach(function (r) { r.classList.toggle("on", r === row); });
+  box.querySelectorAll("[data-opt-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-opt-panel") !== row.getAttribute("data-opt"); });
+});
+document.addEventListener("keydown", function (e) {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("tr[data-opt]")) { e.preventDefault(); e.target.click(); }
+});

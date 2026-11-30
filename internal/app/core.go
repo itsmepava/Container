@@ -123,6 +123,32 @@ type User struct {
 	CompanyStatus string
 	LastLoginAt   *time.Time
 	CreatedAt     time.Time
+	ToursSeen     []string // guided tours finished or skipped
+}
+
+// SawTour reports whether the user has finished or skipped a tour.
+func (u *User) SawTour(key string) bool {
+	for _, k := range u.ToursSeen {
+		if k == key {
+			return true
+		}
+	}
+	return false
+}
+
+// MarkTourSeen records that a user finished or skipped a guided tour.
+func (a *App) MarkTourSeen(ctx context.Context, userID int64, key string) error {
+	if key == "" || len(key) > 60 {
+		return Errf("bad tour")
+	}
+	_, err := a.DB.Exec(ctx, `UPDATE users SET tours_seen = array_append(tours_seen, $2) WHERE id=$1 AND NOT ($2 = ANY(tours_seen))`, userID, key)
+	return err
+}
+
+// ResetTours shows every guided tour again.
+func (a *App) ResetTours(ctx context.Context, userID int64) error {
+	_, err := a.DB.Exec(ctx, `UPDATE users SET tours_seen='{}' WHERE id=$1`, userID)
+	return err
 }
 
 func (u *User) IsStaff() bool { return u != nil && (u.Role == RoleAdmin || u.Role == RoleOps) }
@@ -153,13 +179,13 @@ func (u *User) Initials() string {
 }
 
 const userCols = `u.id, COALESCE(u.company_id,0), u.role, u.name, u.email, u.phone, u.active, u.email_notify,
-	COALESCE(c.name,'Eimsky'), COALESCE(c.kind,'eimsky'), COALESCE(c.status,'approved'), u.last_login_at, u.created_at`
+	COALESCE(c.name,'Eimsky'), COALESCE(c.kind,'eimsky'), COALESCE(c.status,'approved'), u.last_login_at, u.created_at, u.tours_seen`
 
 func scanUser(row pgx.Row) (*User, error) {
 	u := &User{}
 	var role string
 	err := row.Scan(&u.ID, &u.CompanyID, &role, &u.Name, &u.Email, &u.Phone, &u.Active, &u.EmailNotify,
-		&u.CompanyName, &u.CompanyKind, &u.CompanyStatus, &u.LastLoginAt, &u.CreatedAt)
+		&u.CompanyName, &u.CompanyKind, &u.CompanyStatus, &u.LastLoginAt, &u.CreatedAt, &u.ToursSeen)
 	u.Role = Role(role)
 	return u, err
 }

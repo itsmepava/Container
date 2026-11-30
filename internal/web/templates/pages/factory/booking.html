@@ -45,7 +45,7 @@
 {{end}}
 
 {{if or (eq $b.Status "booked") (eq $b.Status "held")}}
-<div class="card" style="margin-bottom:18px">{{template "tracker" $d.Steps}}</div>
+<div class="card" style="margin-bottom:18px" data-tour="bk-track">{{template "tracker" $d.Steps}}</div>
 {{end}}
 
 <div class="grid cols-2" style="align-items:start">
@@ -71,7 +71,7 @@
       {{end}}
     </section>
     {{else if ne $b.Status "cancelled"}}
-    <section class="card">
+    <section class="card" data-tour="bk-cost">
       <div class="eyebrow">Estimated cost</div>
       <div class="big-sm" style="margin:8px 0">Up to USD {{moneyShort $b.CapCents}}</div>
       <p class="muted small">Forwarders bid on the full container once the plan locks. Your final cost is your share of the winning bid plus the Eimsky fee, and never more than this estimate.</p>
@@ -100,7 +100,7 @@
   </div>
 
   <div class="stack">
-    <section class="card" id="documents">
+    <section class="card" id="documents" data-tour="bk-docs">
       <div class="card-head" style="margin-bottom:4px"><h3>Required documents</h3><span class="muted small">Due before cut-off, {{dt $b.Sailing.CFSCutoff}}</span></div>
       {{range $d.Docs}}
       <div class="doc">

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -283,5 +284,13 @@ func TestHandlingFeeAndMachinery(t *testing.T) {
 	}
 	if !CatMachinery.Valid() || CatMachinery.Label() != "Machinery parts" {
 		t.Fatal("machinery category")
+	}
+}
+
+func TestTinyCartonExplained(t *testing.T) {
+	l := CargoLine{HSCode: "6006.32", Pieces: 5, LengthCm: 4, WidthCm: 4, HeightCm: 6, KgEach: 2}
+	err := l.Validate()
+	if err == nil || !strings.Contains(err.Error(), "centimetres") {
+		t.Fatalf("tiny carton: %v", err)
 	}
 }

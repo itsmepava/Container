@@ -16,6 +16,8 @@ function step(msg) { current = msg; console.log('•', msg); }
 
 async function session(browser, email) {
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+  // Guided tours are tested on their own; keep them out of the way here.
+  await ctx.addInitScript(() => { try { localStorage.setItem('eimsky:notour', '1'); } catch (e) {} });
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept());
   page.on('pageerror', e => problems.push(`[${current}] JS error: ${e.message}`));
@@ -195,6 +197,7 @@ async function openDialogFor(page, action) {
     })();
     const plan = `/ops/sailings/${planSailing}/plan`;
     await ops.goto(BASE + plan);
+    await ops.evaluate(() => { const d = document.querySelector('details#containers'); if (d) d.open = true; });
     const vessels = ops.locator(`form[action="/ops/sailings/${planSailing}/vessel"] input[type=radio]`);
     await Promise.all([ops.waitForNavigation(), vessels.nth(0).check()]);
     await result(ops, 'Vessel updated');
@@ -210,56 +213,58 @@ async function openDialogFor(page, action) {
     await submit(ops, `${c2}/remove`, 'Container removed');
     if (await form(ops, `/ops/sailings/${planSailing}/autoplace`).count()) await submit(ops, `/ops/sailings/${planSailing}/autoplace`, 'Placed');
 
-    step('ops: planner money, options, bookings, sailings');
+    step('ops: planner lane settings, bookings, sailings');
     await ops.goto(BASE + plan);
     const optAction = await ops.locator('form[action^="/ops/lanes/"][action$="/options"]').getAttribute('action');
     const laneBase = optAction.replace(/\/options$/, '');
-    {
-      const sell = ops.locator(`form[action="${laneBase}/money"] input[name=sell]`);
-      await sell.fill('51');
-      await Promise.all([ops.waitForNavigation(), sell.press('Tab')]);
-      await result(ops, 'Loading and money saved');
-      const sell2 = ops.locator(`form[action="${laneBase}/money"] input[name=sell]`);
-      await sell2.fill('50');
-      await Promise.all([ops.waitForNavigation(), sell2.press('Tab')]);
-      await result(ops, 'Loading and money saved');
-    }
+    await openDialogFor(ops, `${laneBase}/money`);
+    await submit(ops, `${laneBase}/money`, 'Loading and money saved', async f => { await f.locator('[name=sell]').fill('51'); });
+    await openDialogFor(ops, `${laneBase}/money`);
+    await submit(ops, `${laneBase}/money`, 'Loading and money saved', async f => { await f.locator('[name=sell]').fill('50'); });
+    await openDialogFor(ops, optAction);
     await submit(ops, optAction, 'Container option added', async f => {
       await f.locator('[name=box]').selectOption('20GP');
       await f.locator('[name=grade]').selectOption('C');
       await f.locator('[name=cost]').fill('1300');
     });
-    await submit(ops, await ops.locator('form[action^="/ops/lane-options/"]:has(button[aria-label*="20GP grade C"])').getAttribute('action'), 'Container option removed');
+    {
+      const rm = await ops.locator('form[action^="/ops/lane-options/"]:has(button[aria-label*="20GP grade C"])').getAttribute('action');
+      await openDialogFor(ops, rm);
+      await submit(ops, rm, 'Container option removed');
+    }
+    await openDialogFor(ops, `/ops/sailings/${planSailing}/bookings`);
     await submit(ops, `/ops/sailings/${planSailing}/bookings`, 'Booking added', async f => {
       await f.locator('[name=company]').selectOption({ index: 1 });
       await f.locator('[name=cbm]').fill('1.2');
       await f.locator('[name=kg]').fill('200');
       await f.locator('[name=category]').selectOption('trims');
     });
-    await submit(ops, await ops.locator('form[action$="/remove"][action^="/ops/bookings/"]').last().getAttribute('action'), 'Booking removed');
+    await submit(ops, await ops.locator('.lot-list form[action$="/remove"][action^="/ops/bookings/"]').last().getAttribute('action'), 'Booking removed');
+    await openDialogFor(ops, `${laneBase}/sailings`);
     await submit(ops, `${laneBase}/sailings`, 'Sailing added', async f => {
       await f.locator('[name=vessel]').fill('MV Test Star');
       await f.locator('[name=voyage]').fill('999W');
       await f.locator('[name=etd]').fill(new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10));
     });
 
-    step('ops: convert to FCL with a container option');
+    step('ops: book a container option, compare options');
     await ops.goto(BASE + plan);
-    const useOther = ops.locator(`form[action="/ops/sailings/${planSailing}/convert"] button:has-text("Use this box instead")`);
-    if (await useOther.count()) {
-      await Promise.all([ops.waitForNavigation(), useOther.last().click()]);
+    const convertFor = async (code) => {
+      const row = ops.locator(`tr[data-opt]:has(b:text-is("${code}"))`).first();
+      if (!(await row.count())) { problems.push(`[convert] no ${code} option`); return; }
+      await row.click();
+      const id = await row.getAttribute('data-opt');
+      const btn = ops.locator(`[data-opt-panel="${id}"] form[action="/ops/sailings/${planSailing}/convert"] button`);
+      if (!(await btn.count())) { problems.push(`[convert] no button for ${code}`); return; }
+      await Promise.all([ops.waitForNavigation(), btn.click()]);
       await result(ops, 'Converted to FCL');
-    }
-    const best = ops.locator(`form[action="/ops/sailings/${planSailing}/convert"] button`).first();
-    if (!(await best.count())) problems.push('[convert] no convert button');
-    await Promise.all([ops.waitForNavigation(), best.click()]);
-    await result(ops, 'Converted to FCL');
-    // Back to the 40HC so one lot has no space left and can be rolled.
-    const forty = ops.locator(`.vz-box:has(b:text-is("40HC")) form[action="/ops/sailings/${planSailing}/convert"] button`);
-    if (await forty.count()) {
-      await Promise.all([ops.waitForNavigation(), forty.click()]);
-      await result(ops, 'Converted to FCL');
-    } else problems.push('[convert] no 40HC option');
+    };
+    // The recommendation's own button first, then a specific option.
+    const recBtn = ops.locator(`[data-tour="plan-rec"] form[action="/ops/sailings/${planSailing}/convert"] button`);
+    if (await recBtn.count()) { await Promise.all([ops.waitForNavigation(), recBtn.click()]); await result(ops, 'Converted to FCL'); }
+    else problems.push('[convert] no recommendation button');
+    // Back to a 40HC so one lot has no space left and can be rolled.
+    await convertFor('40HC');
 
     step('ops: roll a lot to the next sailing');
     await ops.goto(BASE + plan);
@@ -446,6 +451,28 @@ async function openDialogFor(page, action) {
     step('viewer: insights');
     const jaaf = await session(browser, 'jaaf@eimsky.test');
     for (const w of [4, 8, 13, 26]) await jaaf.goto(`${BASE}/insights?weeks=${w}`);
+
+    step('guided tour: shows once, skip is remembered');
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+      const t = await ctx.newPage();
+      await t.goto(BASE + '/login');
+      await t.fill('input[name=email]', 'jaaf@eimsky.test');
+      await t.fill('input[name=password]', 'eimsky-demo');
+      await Promise.all([t.waitForNavigation(), t.click('button[type=submit]')]);
+      try {
+        await t.waitForSelector('.tour-card', { timeout: 4000 });
+        await t.click('.tour-card [data-t=next]');
+        await t.click('.tour-card [data-t=skip]');
+        await t.waitForTimeout(300);
+        await t.reload();
+        await t.waitForTimeout(900);
+        if (await t.locator('.tour-card').count()) problems.push('[tour] came back after skipping');
+        await t.click('[data-tour-start]');
+        if (!(await t.locator('.tour-card').count())) problems.push('[tour] help button shows nothing');
+      } catch (e) { problems.push('[tour] welcome tour did not appear: ' + e.message.split('\n')[0]); }
+      await ctx.close();
+    }
 
     step('sign out');
     await jaaf.goto(BASE + '/account');

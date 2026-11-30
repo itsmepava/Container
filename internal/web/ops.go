@@ -164,11 +164,6 @@ func SailingOpen(now time.Time) app.SailingFilter {
 	return app.SailingFilter{FromWeek: now.AddDate(0, 0, -14)}
 }
 
-type navOpt struct {
-	Label, URL string
-	On         bool
-}
-
 type planData struct {
 	P          *app.Planner
 	Lanes      []*app.Lane
@@ -176,11 +171,10 @@ type planData struct {
 	NextPlan   *app.Planner
 	MoveLot    *app.PlannedLot
 	Cards      []app.PoolCard
-	Origins    []navOpt
-	Dests      []navOpt
 	Factories  []*app.Company
 	DefaultETD string // add-a-sailing form: a week from today
 	OpenManual bool   // manual placement section starts open
+	ShowOpt    int64  // container option whose load is shown first
 	Locked     bool
 	Specs      []domain.ContainerSpec
 	Stowage    float64
@@ -201,16 +195,7 @@ func (s *Server) planPage(w http.ResponseWriter, r *http.Request) {
 	d.Factories, _ = s.app.Companies(ctx, "factory", "approved", "")
 	d.DefaultETD = s.app.Now().In(domain.Colombo).AddDate(0, 0, 7).Format("2006-01-02")
 	d.OpenManual = r.URL.Query().Get("lot") != ""
-	seen := map[string]bool{}
-	for _, l := range d.Lanes {
-		if !seen[l.Origin.Code] {
-			seen[l.Origin.Code] = true
-			d.Origins = append(d.Origins, navOpt{Label: l.Origin.Label(), URL: fmt.Sprintf("/ops/plan?lane=%d", l.ID), On: l.Origin.Code == p.Sailing.Lane.Origin.Code})
-		}
-		if l.Origin.Code == p.Sailing.Lane.Origin.Code {
-			d.Dests = append(d.Dests, navOpt{Label: l.Dest.Label(), URL: fmt.Sprintf("/ops/plan?lane=%d", l.ID), On: l.ID == p.Sailing.Lane.ID})
-		}
-	}
+	d.ShowOpt = showOption(p)
 	if p.NextSailing != nil {
 		d.NextPlan, _ = s.app.Planner(ctx, p.NextSailing.ID)
 	}
@@ -650,4 +635,23 @@ func (s *Server) planMoney(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.done(w, r, "Loading and money saved.", "")
+}
+
+// showOption picks the container option to draw first: the one Container 1
+// uses, else the best, else the first.
+func showOption(p *app.Planner) int64 {
+	if pb := p.PrimaryBox(); pb != nil {
+		for _, f := range p.Fleet {
+			if f.Option.Spec.Code == pb.Container.BoxCode && f.Option.Grade == pb.Container.Grade && (p.Converted || p.Sailing.Status != "open") {
+				return f.Option.ID
+			}
+		}
+	}
+	if b := p.BestFleetPlan(); b != nil {
+		return b.Option.ID
+	}
+	if len(p.Fleet) > 0 {
+		return p.Fleet[0].Option.ID
+	}
+	return 0
 }

@@ -10,8 +10,9 @@
 <link rel="stylesheet" href="/static/css/app.css?v={{assetVersion}}">
 <script src="/static/vendor/htmx.min.js" defer></script>
 <script src="/static/js/app.js?v={{assetVersion}}" defer></script>
+<script src="/static/js/tour.js?v={{assetVersion}}" defer></script>
 </head>
-<body>
+<body data-view="{{.View}}" data-role="{{.User.Role}}" data-area="{{.Area}}" data-tours-seen="{{join .User.ToursSeen ","}}">
 {{template "icon-sprite"}}
 <div class="shell">
   <aside class="sb" id="sidebar" aria-label="Main navigation">
@@ -35,6 +36,7 @@
           <button class="icon-btn" type="button" data-theme-cycle title="Theme: {{.Theme}}" aria-label="Change theme">
             <svg class="i theme-ic theme-light"><use href="#i-sun"/></svg><svg class="i theme-ic theme-dark"><use href="#i-moon"/></svg><svg class="i theme-ic theme-system"><use href="#i-monitor"/></svg>
           </button>
+          <button class="icon-btn" type="button" data-tour-start data-tour="help" title="Show me around" aria-label="Show me around"><svg class="i"><use href="#i-help"/></svg></button>
           <a class="icon-btn" href="/notifications" title="Notifications" aria-label="Notifications">
             <svg class="i"><use href="#i-bell"/></svg>
             <span hx-get="/notifications/count" hx-trigger="every 30s" hx-swap="outerHTML">{{template "unread" .Unread}}</span>
@@ -46,6 +48,7 @@
               <div class="sep"></div>
               <a class="mi" href="/account"><svg class="i"><use href="#i-user"/></svg>Account and settings</a>
               <a class="mi" href="/notifications"><svg class="i"><use href="#i-bell"/></svg>Notifications</a>
+              <button class="mi" type="button" data-tour-restart><svg class="i"><use href="#i-help"/></svg>Replay the welcome tour</button>
               <div class="sep"></div>
               <div class="seg" role="group" aria-label="Theme">
                 <button type="button" data-theme-set="light" class="{{if eq .Theme "light"}}on{{end}}"><svg class="i"><use href="#i-sun"/></svg>Light</button>
@@ -71,7 +74,7 @@
 
 {{define "unread"}}{{if gt . 0}}<span class="badge-count">{{if gt . 99}}99+{{else}}{{.}}{{end}}</span>{{else}}<span></span>{{end}}{{end}}
 
-{{define "navlink"}}<a class="nav {{if .On}}on{{end}}" href="{{.Href}}"><svg class="i"><use href="#i-{{.Icon}}"/></svg>{{.Label}}{{if .Count}}<span class="count">{{.Count}}</span>{{end}}</a>{{end}}
+{{define "navlink"}}<a class="nav {{if .On}}on{{end}}" href="{{.Href}}" data-tour="nav:{{.Href}}"><svg class="i"><use href="#i-{{.Icon}}"/></svg>{{.Label}}{{if .Count}}<span class="count">{{.Count}}</span>{{end}}</a>{{end}}
 
 {{define "nav"}}
 {{if eq .Area "factory"}}

@@ -1,294 +1,341 @@
-{{define "heading"}}Load planner{{end}}
-{{define "subbar"}}{{$d := .D}}{{$p := $d.P}}{{$s := $p.Sailing}}
-<div class="vz-bar">
- <div class="vz-bar-in">
-  <div class="vz-title"><span class="vz-kicker">Eimsky · CFS load planning · LCL to FCL</span><strong>CBM container visualizer</strong></div>
-  <div class="vz-lane">
-   <label>Port of loading<select data-nav aria-label="Port of loading">{{range $d.Origins}}<option value="{{.URL}}" {{if .On}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-   <span class="vz-arrow" aria-hidden="true">→</span>
-   <label>Port of discharge<select data-nav aria-label="Port of discharge">{{range $d.Dests}}<option value="{{.URL}}" {{if .On}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-   <label class="vz-sail-sel">Sailing<select data-nav aria-label="Sailing">{{range $d.Cards}}<option value="/ops/sailings/{{.Sailing.ID}}/plan" {{if eq .Sailing.ID $s.ID}}selected{{end}}>{{sailLabel .Sailing}}</option>{{else}}<option value="">No sailings: add one</option>{{end}}</select></label>
-  </div>
- </div>
- <nav class="vz-sails" aria-label="Sailings on this lane">
-  {{range $d.Cards}}{{$lt := leftTxt .Sailing}}
-  <a class="vz-sl {{if eq .Sailing.ID $s.ID}}on{{end}} {{if or (eq $lt "sailed") (eq $lt "cut-off passed")}}closed{{end}}" href="/ops/sailings/{{.Sailing.ID}}/plan" {{if eq .Sailing.ID $s.ID}}aria-current="page"{{end}}>
-   <b>{{sailLabel .Sailing}}</b>
-   <small>CFS cut-off {{cutTxt .Sailing.CFSCutoff}} · {{$lt}}</small>
-   <small>{{n1 .Used}} CBM booked{{if ne .Sailing.Status "open"}} · {{.Sailing.StatusLabel}}{{end}}</small>
-   <div class="vz-bar2"><i style="width:{{pctw .FillPct}}"></i></div>
-  </a>
-  {{end}}
- </nav>
- <div class="vz-tot">
-  <span>{{$s.Lane.Origin.Name}} → {{$s.Lane.Dest.Name}}</span><span>{{sailLabel $s}}</span><span>{{leftTxt $s}}</span><span>{{$p.Bookings}} bookings</span><span>{{n1 $p.RequestedCBM}} CBM</span><span>{{thousands $p.TotalKg}} kg</span><span>{{n1 $p.TotalWM}} W/M</span>
- </div>
-</div>
-{{end}}
-
+{{define "heading"}}{{.D.P.Sailing.Lane.Short}} · {{.D.P.Sailing.Label}}{{end}}
 {{define "content"}}
 {{$d := .D}}{{$p := $d.P}}{{$s := $p.Sailing}}{{$best := $p.BestFleetPlan}}{{$pb0 := $p.PrimaryBox}}
-<div class="vz">
-<div class="vz-main">
- <aside class="vz-aside">
-  <section class="vz-card">
-   <div class="vz-hd"><span>LCL bookings · {{$s.Lane.Dest.Name}} · {{with $s.Vessel}}{{day .ETD}}{{else}}{{$s.Label}}{{end}}</span><span>{{$s.Label}}</span></div>
-   <div class="vz-lots">
-    {{range $p.All}}{{$l := .}}{{$out := and $best .OutOfBest}}
-    <div class="vz-lot {{if or $out .Reason}}out{{end}}" data-lot="{{.Booking.ID}}">
-     <span class="vz-sw" style="background:{{.Hue}}"></span>
-     <div>
-      <b><a href="/ops/bookings/{{.Booking.ID}}">{{.Booking.CompanyName}}</a></b>
-      <small><span class="vz-chip">{{.Booking.Category.Label}}</span>{{thousands .Booking.Kg}} kg · {{n1 .Booking.WM}} W/M{{if eq .Booking.Mode "coload"}} · co-load{{end}}</small>
-      {{if $out}}<small class="why">Out of best box: {{.OutOfBest}}</small>{{else if .Reason}}<small class="why">Unplaced: {{.Reason}}</small>{{end}}
-      {{if .PendingMove}}<small class="wait">Waiting for the shipper to answer: move to {{.PendingMove.TargetLabel}}</small>
-      {{else if and (not $d.Locked) $p.NextSailing .Rollable}}
-      <form method="post" action="/ops/bookings/{{.Booking.ID}}/roll" class="vz-inline" data-keep-scroll>{{template "csrf" $.CSRF}}<button class="vz-roll">Roll to {{with $p.NextSailing.Vessel}}{{day .ETD}}{{else}}{{$p.NextSailing.Label}}{{end}}</button></form>
-      {{end}}
-     </div>
-     <span class="n">{{n1 .Booking.CBM}} CBM</span>
-     {{if and (not $d.Locked) (eq .Booking.Mode "pool")}}
-     <form method="post" action="/ops/bookings/{{.Booking.ID}}/remove" class="vz-inline" data-confirm="Remove {{.Booking.CompanyName}}'s {{n1 .Booking.CBM}} CBM from this sailing? The booking is cancelled and the shipper told.">{{template "csrf" $.CSRF}}<button class="vz-x" aria-label="Remove {{.Booking.CompanyName}}">×</button></form>
-     {{else}}<span></span>{{end}}
-    </div>
-    {{else}}
-    <p class="vz-empty">No bookings on this lane yet.</p>
-    {{end}}
-   </div>
-   {{if $p.Held}}<p class="vz-note" style="padding:0 14px">{{len $p.Held}} booking(s) on a 15-minute hold, not counted yet.</p>{{end}}
-   {{if not $d.Locked}}
-   <form method="post" action="/ops/sailings/{{$s.ID}}/bookings" class="vz-form" novalidate>{{template "csrf" $.CSRF}}
-    <label class="full">Shipper<select name="company"><option value="">Choose a factory</option>{{range $d.Factories}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
-    <label>CBM<input name="cbm" type="number" min="0.1" step="0.1" placeholder="3.5"></label>
-    <label>Gross kg<input name="kg" type="number" min="1" step="10" placeholder="600"></label>
-    <label class="full">Cargo category<select name="category">{{range rulesTable}}{{if ne (printf "%s" .) "dg"}}<option value="{{.}}">{{.Label}} · {{.Examples}}</option>{{end}}{{end}}</select></label>
-    <button class="vz-btn full">Add booking to this lane</button>
-   </form>
-   {{end}}
-  </section>
 
-  <section class="vz-card">
-   <div class="vz-hd"><span>Add a sailing on this lane</span></div>
-   <form method="post" action="/ops/lanes/{{$s.Lane.ID}}/sailings" class="vz-form" novalidate>{{template "csrf" $.CSRF}}
-    <label>Vessel<input name="vessel" type="text" placeholder="e.g. MV Indigo Star"></label>
-    <label>Voyage<input name="voyage" type="text" placeholder="418W"></label>
-    <label>Departure (ETD)<input name="etd" type="date" value="{{$d.DefaultETD}}"></label>
-    <label>CFS cut-off, days before<input name="cutoff" type="number" min="1" max="7" value="2"></label>
-    <button class="vz-btn full">Add sailing</button>
-   </form>
-  </section>
+<div class="page-head">
+  <div>
+    <h1>Load planner</h1>
+    <div class="sub">{{$s.Lane.Short}} · {{sailLabel $s}} · {{if eq $s.Status "open"}}CFS cut-off {{cutTxt $s.CFSCutoff}}{{else}}{{$s.StatusLabel}}{{end}}</div>
+  </div>
+  <div class="actions">
+    <select class="lane-pick" data-nav aria-label="Lane">{{range $d.Lanes}}<option value="/ops/plan?lane={{.ID}}" {{if eq .ID $s.Lane.ID}}selected{{end}}>{{.Short}}</option>{{end}}</select>
+    {{if not $d.Locked}}<button class="btn" data-open="add-booking">{{template "icon-plus"}} Add booking</button>{{end}}
+    <button class="btn" data-open="add-sailing">{{template "icon-plus"}} Add sailing</button>
+    <button class="btn" data-open="lane-settings" data-tour="plan-settings"><svg class="i"><use href="#i-settings"/></svg> Lane settings</button>
+  </div>
+</div>
 
-  <section class="vz-card">
-   <div class="vz-hd"><span>Container options for this lane</span></div>
-   <div>
-    {{range $p.Fleet}}
-    <div class="vz-it">
-     <div><b>{{.Option.Spec.Code}}</b> <span class="vz-chip g-{{.Option.Grade}}">{{.Option.Grade.Label}}</span></div>
-     <span class="mono-n">{{usdSigned .Option.Cost}}</span>
-     <form method="post" action="/ops/lane-options/{{.Option.ID}}/remove" class="vz-inline" data-keep-scroll>{{template "csrf" $.CSRF}}<button class="vz-x" aria-label="Remove {{.Option.Spec.Code}} grade {{.Option.Grade}} option">×</button></form>
-    </div>
-    {{else}}
-    <p class="vz-empty">No container options. Add one below.</p>
-    {{end}}
-   </div>
-   <form method="post" action="/ops/lanes/{{$s.Lane.ID}}/options" class="vz-form" novalidate data-keep-scroll>{{template "csrf" $.CSRF}}
-    <label>Container type<select name="box">{{range $d.Specs}}<option value="{{.Code}}">{{.Code}} · {{.Name}} · {{n1 .InternalCBM}} CBM</option>{{end}}</select></label>
-    <label>Container grade<select name="grade">{{range grades}}<option value="{{.}}">{{.Label}}</option>{{end}}</select></label>
-    <label class="full">All-in box cost, USD (freight, THC, CFS stuffing)<input name="cost" type="number" step="10" value="2200"></label>
-    <button class="vz-btn full">Add container option</button>
-   </form>
-  </section>
+<nav class="sail-strip" data-tour="plan-sailings" aria-label="Sailings on this lane">
+  {{range $d.Cards}}{{$lt := leftTxt .Sailing}}
+  <a class="sail-card {{if eq .Sailing.ID $s.ID}}on{{end}} {{if or (eq $lt "sailed") (eq $lt "cut-off passed")}}past{{end}}" href="/ops/sailings/{{.Sailing.ID}}/plan" {{if eq .Sailing.ID $s.ID}}aria-current="page"{{end}}>
+    <span class="row between" style="gap:8px;flex-wrap:nowrap"><b>{{.Sailing.Label}} · {{with .Sailing.Vessel}}{{day .ETD}}{{end}}</b><span class="pill {{badgeClass .Badge}} plain">{{title (lower .Badge)}}</span></span>
+    <span class="meter slim"><span style="width:{{pctw .FillPct}}"></span></span>
+    <span class="sail-meta"><span class="num">{{n1 .Used}} CBM booked</span><span>{{if eq .Sailing.Status "open"}}{{$lt}}{{else}}{{.Sailing.StatusLabel}}{{end}}</span></span>
+  </a>
+  {{end}}
+</nav>
 
-  <section class="vz-card">
-   <div class="vz-hd"><span>Loading and money</span></div>
-   <form method="post" action="/ops/lanes/{{$s.Lane.ID}}/money" class="vz-set" data-keep-scroll>{{template "csrf" $.CSRF}}
-    <label>Usable space (stowage factor): <b data-range-out>{{printf "%.0f" (mul $p.Stowage 100)}}%</b><input name="eff" type="range" min="70" max="95" step="1" value="{{printf "%.0f" (mul $p.Stowage 100)}}" data-autosubmit></label>
-    <div class="row"><span>Selling price per W/M (USD)</span><input name="sell" type="number" step="1" value="{{printf "%g" $p.Sell}}" data-autosubmit></div>
-    <div class="row"><span>Handling cost per W/M</span><input name="hand" type="number" step="1" value="{{printf "%g" $p.Handling}}" data-autosubmit></div>
-    <p class="vz-note" style="margin:0">The selling price is also the estimate factories see when they book this lane. Usable space applies to every lane.</p>
-   </form>
-  </section>
+<div class="stat-row">
+  <div class="card stat"><div class="label">Bookings</div><div class="value">{{$p.Bookings}}</div><div class="hint">{{len $p.Unplaced}} not in a container</div></div>
+  <div class="card stat"><div class="label">Booked volume</div><div class="value">{{n1 $p.RequestedCBM}} <small>CBM</small></div><div class="hint">{{n1 $p.TotalWM}} W/M chargeable</div></div>
+  <div class="card stat"><div class="label">Weight</div><div class="value">{{printf "%.1f" (div $p.TotalKg 1000)}} <small>t</small></div><div class="hint">{{thousands $p.TotalKg}} kg</div></div>
+  <div class="card stat"><div class="label">Selling price</div><div class="value">${{printf "%g" $p.Sell}} <small>/ W/M</small></div><div class="hint">Handling ${{printf "%g" $p.Handling}} / W/M</div></div>
+  <div class="card stat"><div class="label">{{if eq $s.Status "open"}}CFS cut-off in{{else}}Status{{end}}</div><div class="value">{{if eq $s.Status "open"}}<span data-countdown="{{iso $s.CFSCutoff}}">{{until $s.CFSCutoff}}</span>{{else}}{{$s.StatusLabel}}{{end}}</div><div class="hint">{{with $s.Vessel}}{{.Name}} {{.Voyage}} · ETD {{day .ETD}}{{end}}</div></div>
+</div>
 
-  <section class="vz-card" id="finalize">
-   <div class="vz-hd"><span>Finalize FCL · {{$s.Label}}</span>{{if $d.Locked}}<span class="vz-badge b-ok">{{$s.StatusLabel}}</span>{{end}}</div>
-   <form method="post" action="/ops/sailings/{{$s.ID}}/vessel" class="vz-vessels" data-keep-scroll>{{template "csrf" $.CSRF}}
-    {{range $s.Vessels}}
-    <label class="vz-radio {{if eq .ID $s.Vessel.ID}}on{{end}}">
-     <input type="radio" name="vessel" value="{{.ID}}" {{if eq .ID $s.Vessel.ID}}checked{{end}} {{if $d.Locked}}disabled{{end}} data-autosubmit>
-     <span><b>{{.Name}} {{.Voyage}}</b> · {{.ServiceLabel}}{{if and (eq .ID $s.Vessel.ID) (not .IsDefault)}} <span class="vz-chip">Override</span>{{end}}
-      <small>ETD {{day .ETD}} · ETA {{day .ETA}} · {{.TransitDays}} days{{if .Via}} · via {{.Via}}{{end}}{{if gt .ExtraPerBox 0.0}} · +USD {{usd0 .ExtraPerBox}} per box{{end}}</small></span>
-    </label>
-    {{end}}
-   </form>
-   <ul class="checks vz-checks">
-    {{range $p.Blockers}}<li class="no" data-blocker>{{.}}</li>{{end}}
-    {{range $p.Warnings}}<li class="bad">{{.}}</li>{{end}}
-    {{if and (not $p.Blockers) (not $p.Warnings)}}<li>Load and weight checks passed</li>{{end}}
-   </ul>
-   {{if not $d.Locked}}
-   <form method="post" action="/ops/sailings/{{$s.ID}}/lock" class="vz-pad" data-confirm="Finalize the FCL and open bidding? New bookings go to the next sailing, and shippers can't change these bookings after this.">{{template "csrf" $.CSRF}}
-    <button class="vz-btn block" {{if not $p.CanLock}}disabled{{end}}>{{template "icon-lock"}} Finalize FCL and open bidding</button>
-   </form>
-   {{else}}
-   <div class="vz-pad">{{range $p.Boxes}}{{with .Tender}}<a class="vz-ghost" href="/ops/tenders/{{.ID}}">{{.Ref}} · {{.Status}} · {{.Bids}} bid(s)</a> {{end}}{{end}}</div>
-   {{end}}
-  </section>
- </aside>
+{{$step1 := or $p.Converted $d.Locked}}{{$step2 := and $step1 (not $p.Unplaced) (not $p.HasPendingMoves)}}
+<ol class="plan-steps" data-tour="plan-steps">
+  <li class="{{if $step1}}done{{else}}now{{end}}"><span class="n">{{if $step1}}✓{{else}}1{{end}}</span><div><b>Choose the container</b><small>{{if $step1}}{{with $pb0}}{{.Container.BoxCode}} grade {{.Container.Grade}} booked{{end}}{{else}}Pick the option that pays best{{end}}</small></div></li>
+  <li class="{{if $step2}}done{{else if $step1}}now{{end}}"><span class="n">{{if $step2}}✓{{else}}2{{end}}</span><div><b>Sort out lots that don't fit</b><small>{{if $p.Unplaced}}{{len $p.Unplaced}} waiting: roll, move or co-load{{else if $p.HasPendingMoves}}Waiting for shippers to answer{{else}}Every lot has a place{{end}}</small></div></li>
+  <li class="{{if $d.Locked}}done{{else if $step2}}now{{end}}"><span class="n">{{if $d.Locked}}✓{{else}}3{{end}}</span><div><b>Finalize and open bidding</b><small>{{if $d.Locked}}{{$s.StatusLabel}}{{else}}Forwarders get a sealed tender{{end}}</small></div></li>
+</ol>
 
- <section data-fig-wrap>
+<div class="plan-grid">
+<div class="stack">
+
+  {{/* ---------- Recommendation ---------- */}}
   {{if $d.Locked}}
-  <div class="vz-rec">
-   <div class="k">FCL finalized · {{sailLabel $s}}</div>
-   <h2>{{with $pb0}}One {{.Container.BoxCode}} grade {{.Container.Grade}}: {{pct .Box.FillPct}} full, {{len .Lots}} lots{{else}}Every lot goes with the co-load partner{{end}}</h2>
-   <p>{{$s.StatusLabel}}. {{range $p.Boxes}}{{with .Tender}}Tender {{.Ref}} is {{.Status}} with {{.Bids}} bid(s). {{end}}{{end}}Follow it on the Bids page.</p>
-  </div>
+  <section class="card good rec" data-tour="plan-rec">
+    <div class="eyebrow green">FCL finalized</div>
+    <h2>{{with $pb0}}One {{.Container.BoxCode}} grade {{.Container.Grade}}, {{pct .Box.FillPct}} full with {{len .Lots}} lots{{else}}Every lot goes with the co-load partner{{end}}</h2>
+    <p>{{range $p.Boxes}}{{with .Tender}}Tender {{.Ref}} is {{.Status}} with {{.Bids}} bid(s). {{end}}{{end}}</p>
+    <div class="row">{{range $p.Boxes}}{{with .Tender}}<a class="btn primary" href="/ops/tenders/{{.ID}}">Open {{.Ref}}</a>{{end}}{{end}}</div>
+  </section>
   {{else if not $p.All}}
-  <div class="vz-rec warn"><div class="k">No bookings on this lane</div><h2>Add LCL bookings to start filling a container</h2><p>Pick another port pair, or add a booking on the left.</p></div>
+  <section class="card rec" data-tour="plan-rec">{{template "empty" (dict "Title" "No bookings on this sailing yet" "Body" "Factories book from their portal. You can also add a booking for a factory here.")}}</section>
   {{else if not $p.Fleet}}
-  <div class="vz-rec warn"><div class="k">No container options</div><h2>Add a container type and grade to plan this lane</h2><p>The engine only loads lots a container is allowed to carry.</p></div>
+  <section class="card warn rec" data-tour="plan-rec"><div class="eyebrow amber">No container options</div><h2>Add a container type to plan this lane</h2><p>Open Lane settings and add the box types you can book, with their grade and all-in cost.</p><div class="row"><button class="btn primary" data-open="lane-settings">Lane settings</button></div></section>
   {{else if $best}}{{$out := len $best.Rej}}
-  <div class="vz-rec">
-   <div class="k">{{if $p.Converted}}FCL planned{{else}}Convert to FCL{{end}} · {{sailLabel $s}} · decide before CFS cut-off {{cutTxt $s.CFSCutoff}}</div>
-   <h2>{{if $p.Converted}}Booked one{{else}}Book one{{end}} {{$best.Option.Spec.Code}} grade {{$best.Option.Grade}} on {{with $s.Vessel}}{{day .ETD}}{{end}}'s vessel: {{pct100 $best.Fill}} full, margin {{usdSigned $best.Margin}}</h2>
-   <p>{{len $best.Fit}} of {{len $p.All}} lots load ({{n1 $best.CBM}} of {{n1 $best.Usable}} usable CBM, {{n1 (sub $best.Usable $best.CBM)}} CBM free to sell). {{if $out}}{{$out}} lot{{if gt $out 1}}s{{end}} can't go in this box: roll, send to co-load or a second box (see reasons).{{else}}Every lot on this lane fits.{{end}}</p>
-   <div class="vz-rec-act">
-    {{if $p.Converted}}
-     {{if $p.CanLock}}<form method="post" action="/ops/sailings/{{$s.ID}}/lock" data-confirm="Finalize the FCL and open bidding? New bookings go to the next sailing, and shippers can't change these bookings after this.">{{template "csrf" $.CSRF}}<button class="vz-btn">Finalize FCL and open bidding</button></form>
-     {{else}}<a class="vz-ghost" href="#finalize">{{len $p.Blockers}} thing{{if gt (len $p.Blockers) 1}}s{{end}} to clear before finalizing</a>{{end}}
-    {{else}}
-     <form method="post" action="/ops/sailings/{{$s.ID}}/convert" data-keep-scroll>{{template "csrf" $.CSRF}}<input type="hidden" name="option" value="{{$best.Option.ID}}"><button class="vz-btn">Convert: book this {{$best.Option.Spec.Code}}</button></form>
-    {{end}}
-   </div>
-  </div>
-  {{else}}
-  <div class="vz-rec warn">
-   <div class="k">Stay LCL · co-load</div>
-   <h2>No container option breaks even on this lane yet</h2>
-   <p>{{n1 $p.RequestedCBM}} CBM booked. Keep selling space before the cut-off, add a cheaper container option, or co-load with a partner.</p>
-   <div class="vz-rec-act"><a class="vz-ghost" href="/ops/pools?year={{$s.Year}}&week={{$s.Week}}&s={{$s.ID}}">Co-load or roll on the pools board</a></div>
-  </div>
-  {{end}}
-
-  <div class="vz-legend">
-   <span><svg width="26" height="12" aria-hidden="true"><line class="bx-be" x1="0" y1="6" x2="26" y2="6"/></svg>Break-even fill</span>
-   <span><svg width="26" height="12" aria-hidden="true"><rect class="bx-free" x="1" y="1" width="24" height="10"/></svg>Free space to sell</span>
-   <span><span class="vz-chip g-A">A</span>Food grade</span><span><span class="vz-chip g-B">B</span>General</span><span><span class="vz-chip g-C">C</span>Heavy duty</span>
-  </div>
-
-  {{range $p.Fleet}}{{$f := .}}{{$st := .Status}}
-  <article class="vz-box {{if .Best}}best{{end}}">
-   <div class="vz-bh">
-    <div><b>{{.Option.Spec.Code}}</b><small>{{.Option.Spec.Name}} · {{dims .Option.Spec}} · {{n1 .Nominal}} CBM · {{usdSigned .Option.Cost}}</small> <span class="vz-chip g-{{.Option.Grade}}">{{.Option.Grade.Label}}</span>{{with $pb0}}{{if and (eq .Container.BoxCode $f.Option.Spec.Code) (eq .Container.Grade $f.Option.Grade)}}<span class="vz-chip on">Container 1</span>{{end}}{{end}}</div>
-    <span class="vz-badge {{index $st 1}}">{{index $st 0}}</span>
-   </div>
-   {{fleetFig . $p}}
-   <div class="vz-stats">
-    <div><small>Loaded</small><span>{{n1 .CBM}} CBM</span><div class="vz-meter"><i style="width:{{pctw (mul .Fill 100)}};background:var(--vz-brand)"></i></div></div>
-    <div><small>Fill of usable</small><span>{{pct100 .Fill}}</span></div>
-    <div><small>Weight</small><span>{{printf "%.1f" (div .Kg 1000)}} / {{printf "%g" (div .Option.Spec.PayloadKg 1000)}} t</span><div class="vz-meter"><i style="width:{{pctw (mul .WFill 100)}};background:var(--vz-warn)"></i></div></div>
-    <div><small>Free to sell</small><span>{{n1 (sub .Usable .CBM)}} CBM</span></div>
-    <div><small>Margin</small><span class="{{if gt .Margin 0.0}}vz-pos{{else}}vz-neg{{end}}">{{usdSigned .Margin}}</span></div>
-   </div>
-   {{if .Rej}}<div class="vz-rej">{{range $i, $g := .RejGroups}}{{if $i}}<br>{{end}}<b>Not loaded, {{$g.Why}}:</b> {{range $j, $l := $g.Lots}}{{if $j}}, {{end}}{{$l.Name}}{{end}}{{end}}</div>{{end}}
-   {{if and (not $d.Locked) .Fit}}{{if not (and $p.Converted .Best)}}
-   <div class="vz-act"><form method="post" action="/ops/sailings/{{$s.ID}}/convert" data-keep-scroll>{{template "csrf" $.CSRF}}<input type="hidden" name="option" value="{{.Option.ID}}"><button class="vz-ghost">{{if .Best}}Convert: book this box{{else}}Use this box instead{{end}}</button></form></div>
-   {{end}}{{end}}
-  </article>
-  {{end}}
-  <p class="vz-note">Internal dimensions are typical values; payloads are practical limits including road weight. Check each line's equipment specs.</p>
-
-  <details class="vz-card vz-manual" id="containers" data-remember {{if or $p.Unplaced $d.OpenManual}}open{{end}}>
-   <summary class="vz-hd"><span>Containers on this sailing · manual placement</span><span>{{len $p.Boxes}} container{{if ne (len $p.Boxes) 1}}s{{end}} · {{n1 $p.UsableCBM}} usable CBM{{if $p.Unplaced}} · <b class="vz-neg">{{len $p.Unplaced}} unplaced</b>{{end}}</span></summary>
-   <div class="vz-manual-in" data-fig-wrap>
-    {{range $p.Boxes}}{{$pb := .}}
-    <article class="vz-box">
-     <div class="vz-bh">
-      <div><b>Container {{.Container.Seq}} · {{.Container.BoxCode}}</b><small>{{.Container.Spec.Name}} · {{dims .Container.Spec}} · {{n1 .Box.UsedCBM}} / {{n1 .Box.Usable}} CBM · {{thousands .Box.UsedKg}} kg</small> <span class="vz-chip g-{{.Container.Grade}}">{{.Container.Grade.Label}}</span></div>
-      {{if not $d.Locked}}
-      <div class="vz-ctl">
-       <form method="post" action="/ops/containers/{{.Container.ID}}" class="vz-inline" data-keep-scroll>{{template "csrf" $.CSRF}}
-        <select name="box" data-autosubmit aria-label="Container type">{{range $d.Specs}}<option value="{{.Code}}" {{if eq .Code $pb.Container.BoxCode}}selected{{end}}>{{.Code}}</option>{{end}}</select>
-        <select name="grade" data-autosubmit aria-label="Grade">{{range grades}}<option value="{{.}}" {{if eq . $pb.Container.Grade}}selected{{end}}>Grade {{.}}</option>{{end}}</select>
-       </form>
-       {{if gt (len $p.Boxes) 1}}<form method="post" action="/ops/containers/{{.Container.ID}}/remove" class="vz-inline" data-confirm="Remove Container {{.Container.Seq}}? Its lots will wait to be placed." data-keep-scroll>{{template "csrf" $.CSRF}}<button class="vz-ghost danger">Remove</button></form>{{end}}
-      </div>
+  <section class="card good rec" data-tour="plan-rec">
+    <div class="eyebrow green">{{if $p.Converted}}Container booked{{else}}Recommended{{end}}</div>
+    <h2>{{if $p.Converted}}{{$best.Option.Spec.Code}} grade {{$best.Option.Grade}} is booked for this sailing{{else}}Book one {{$best.Option.Spec.Code}} grade {{$best.Option.Grade}}{{end}}</h2>
+    <p>{{len $best.Fit}} of {{len $p.All}} lots load: {{n1 $best.CBM}} of {{n1 $best.Usable}} CBM ({{pct100 $best.Fill}} full), margin <b>{{usdSigned $best.Margin}}</b>, {{n1 (sub $best.Usable $best.CBM)}} CBM still free to sell.{{if $out}} {{$out}} lot{{if gt $out 1}}s{{end}} won't fit: roll {{if gt $out 1}}them{{else}}it{{end}} to the next sailing or co-load.{{end}}</p>
+    <div class="row">
+      {{if $p.Converted}}
+        {{if $p.CanLock}}<form method="post" action="/ops/sailings/{{$s.ID}}/lock" data-confirm="Finalize the FCL and open bidding? New bookings go to the next sailing, and shippers can't change these bookings after this.">{{template "csrf" $.CSRF}}<button class="btn primary">{{template "icon-lock"}} Finalize FCL and open bidding</button></form>
+        {{else}}<a class="btn" href="#finalize">See what's left before finalizing</a>{{end}}
+      {{else}}
+        <form method="post" action="/ops/sailings/{{$s.ID}}/convert" data-keep-scroll>{{template "csrf" $.CSRF}}<input type="hidden" name="option" value="{{$best.Option.ID}}"><button class="btn primary">Book this {{$best.Option.Spec.Code}}</button></form>
+        <span class="muted small">Loads Container 1 exactly as shown below.</span>
       {{end}}
-     </div>
-     {{boxFig . $p}}
-     <div class="vz-rej vz-checkline">{{range $i, $c := .Box.Checks}}{{if $i}} · {{end}}<span class="{{if not .OK}}vz-neg{{end}}">{{if .OK}}✓{{else}}✕{{end}} {{.Label}}</span>{{end}}</div>
-    </article>
-    {{end}}
+    </div>
+  </section>
+  {{else}}
+  <section class="card warn rec" data-tour="plan-rec">
+    <div class="eyebrow amber">Below break-even</div>
+    <h2>No container pays for itself yet</h2>
+    <p>{{n1 $p.RequestedCBM}} CBM is booked. Keep selling space before the cut-off, add a cheaper container option, or co-load or roll this sailing.</p>
+    <div class="row"><a class="btn" href="/ops/pools?year={{$s.Year}}&week={{$s.Week}}&s={{$s.ID}}">Co-load or roll on the pools board</a><button class="btn ghost" data-open="lane-settings">Container options</button></div>
+  </section>
+  {{end}}
 
-    <div class="vz-scroll vz-place">
-     <table>
-      <thead><tr><th>Lot</th><th class="right">CBM</th><th>Placed in</th><th>Documents</th><th></th></tr></thead>
+  {{/* ---------- Container options ---------- */}}
+  {{if $p.Fleet}}
+  <section class="card flush" data-opts data-tour="plan-options">
+    <div class="card-head pad"><h2>Container options</h2><span class="muted small">Lots load in booking order. Click a row to see its load.</span></div>
+    <div class="table-wrap"><table class="opt-table">
+      <thead><tr><th>Container</th><th>Lots</th><th>Fill</th><th class="hide-sm">Weight</th><th class="right">Margin</th><th></th></tr></thead>
       <tbody>
-      {{range $p.All}}{{$l := .}}
-      <tr data-lot="{{.Booking.ID}}">
-       <td><span class="vz-sw" style="background:{{.Hue}}"></span> {{.Booking.CompanyName}}{{if .Reason}}<small class="vz-neg" style="display:block">Unplaced: {{.Reason}}</small>{{end}}</td>
-       <td class="right mono-n">{{n1 .Booking.CBM}}</td>
-       <td>{{if eq .Booking.Mode "coload"}}Co-load{{else if $d.Locked}}{{if .Booking.ContainerID}}Container{{else}}Unplaced{{end}}{{else}}
-        <form method="post" action="/ops/bookings/{{.Booking.ID}}/place" class="vz-inline" data-keep-scroll>{{template "csrf" $.CSRF}}
-         <select name="container" class="place" data-autosubmit aria-label="Container for {{.Booking.CompanyName}}">
-          <option value="0" {{if not .Booking.ContainerID}}selected{{end}}>Unplaced</option>
-          {{range $p.Boxes}}<option value="{{.Container.ID}}" {{if eq .Container.ID $l.Booking.ContainerID}}selected{{end}}>Container {{.Container.Seq}} · {{.Container.BoxCode}}</option>{{end}}
-         </select></form>{{end}}</td>
-       <td>{{if .MissingDocs}}<span class="vz-neg">{{join .MissingDocs ", "}} missing</span>{{else}}<span class="vz-pos">Complete</span>{{end}}</td>
-       <td class="right">{{if and (not $d.Locked) (eq .Booking.Mode "pool")}}<a class="vz-ghost" href="?lot={{.Booking.ID}}#move">Move</a>{{end}}</td>
+      {{range $p.Fleet}}{{$st := .Status}}{{$sel := eq .Option.ID $d.ShowOpt}}
+      <tr class="hover {{if $sel}}on{{end}}" data-opt="{{.Option.ID}}" tabindex="0">
+        <td><b>{{.Option.Spec.Code}}</b> <span class="grade g-{{.Option.Grade}}">{{.Option.Grade}}</span><div class="faint small">USD {{thousands .Option.Cost}} all-in</div></td>
+        <td class="num">{{len .Fit}} / {{len $p.All}}</td>
+        <td><div class="fillcell"><div class="meter {{if lt .Margin 0.0}}amber{{end}}"><span style="width:{{pctw (mul .Fill 100)}}"></span></div><b class="num">{{pct100 .Fill}}</b></div></td>
+        <td class="num hide-sm">{{printf "%.1f" (div .Kg 1000)}} / {{printf "%g" (div .Option.Spec.PayloadKg 1000)}} t</td>
+        <td class="right num"><b class="{{if gt .Margin 0.0}}green{{else}}red{{end}}">{{usdSigned .Margin}}</b></td>
+        <td class="right"><span class="pill {{index $st 1}}">{{index $st 0}}</span></td>
       </tr>
       {{end}}
       </tbody>
-     </table>
-    </div>
+    </table></div>
 
-    {{if not $d.Locked}}
-    <div class="vz-act" style="border:0">
-     <form method="post" action="/ops/sailings/{{$s.ID}}/containers" class="vz-inline" data-keep-scroll>{{template "csrf" $.CSRF}}
-      <select name="box" aria-label="New container type">{{range $d.Specs}}<option value="{{.Code}}">{{.Code}}</option>{{end}}</select>
-      <select name="grade" aria-label="New container grade">{{range grades}}<option value="{{.}}" {{if eq (printf "%s" .) "B"}}selected{{end}}>Grade {{.}}</option>{{end}}</select>
-      <button class="vz-ghost">+ Add a second container</button>
-     </form>
-     {{if $p.Unplaced}}<form method="post" action="/ops/sailings/{{$s.ID}}/autoplace" class="vz-inline" data-keep-scroll>{{template "csrf" $.CSRF}}<button class="vz-ghost">Auto-place waiting lots</button></form>{{end}}
-    </div>
-
-    {{with $d.MoveLot}}{{$m := .}}
-    <div class="vz-move" id="move">
-     <div class="vz-hd"><span>Move {{$m.Booking.CompanyName}} · {{n1 $m.Booking.CBM}} CBM</span></div>
-     <form method="post" action="/ops/bookings/{{$m.Booking.ID}}/move" class="vz-form">{{template "csrf" $.CSRF}}
-      <div class="full vz-radios">
-       {{if $p.NextSailing}}<label class="vz-check"><input type="radio" name="target" value="next_week" checked> <span>Next sailing · {{sailLabel $p.NextSailing}}{{with $d.NextPlan}}{{with .PrimaryBox}} · Container 1 {{n1 .Box.UsedCBM}} → {{n1 (addf .Box.UsedCBM $m.Booking.CBM)}} CBM{{end}}{{end}}</span></label>{{end}}
-       <label class="vz-check"><input type="radio" name="target" value="extra_box" {{if not $p.NextSailing}}checked{{end}}> <span>A new extra
-        <select name="box" aria-label="Extra container type" class="vz-mini">{{range $d.Specs}}<option value="{{.Code}}" {{if eq .Code "20GP"}}selected{{end}}>{{.Code}}</option>{{end}}</select> on this sailing</span></label>
-       <label class="vz-check"><input type="radio" name="target" value="coload"> <span>Co-load partner · USD {{n0 $p.ColoadRate}}/CBM</span></label>
+    {{range $p.Fleet}}{{$f := .}}{{$isC1 := and $pb0 (eq $pb0.Container.BoxCode .Option.Spec.Code) (eq $pb0.Container.Grade .Option.Grade)}}
+    <div class="opt-panel" data-opt-panel="{{.Option.ID}}" {{if ne .Option.ID $d.ShowOpt}}hidden{{end}}>
+      <div class="row between" style="align-items:flex-start">
+        <div>
+          <h3>{{.Option.Spec.Code}} {{.Option.Spec.Name}} <span class="grade g-{{.Option.Grade}}">Grade {{.Option.Grade}}</span>{{if $isC1}} <span class="pill blue">Container 1</span>{{end}}</h3>
+          <div class="muted small">{{dims .Option.Spec}} inside · {{n1 .Nominal}} CBM, {{n1 .Usable}} usable · break-even {{if isInf .BreakEven}}never{{else}}{{n1 .BreakEven}} W/M{{end}}</div>
+        </div>
+        {{if and (not $d.Locked) .Fit}}{{if not (and $p.Converted .Best)}}
+        <form method="post" action="/ops/sailings/{{$s.ID}}/convert" data-keep-scroll>{{template "csrf" $.CSRF}}<input type="hidden" name="option" value="{{.Option.ID}}"><button class="btn {{if .Best}}primary{{end}}">{{if $isC1}}Reload as shown{{else}}Book this {{.Option.Spec.Code}}{{end}}</button></form>
+        {{end}}{{end}}
       </div>
-      <label class="full">Reason shown to the shipper<select name="reason">{{range moveReasons}}<option>{{.}}</option>{{end}}</select></label>
-      <label class="vz-check full"><input type="checkbox" name="ask" checked> <span>Notify the shipper and ask them to accept</span></label>
-      <p class="vz-note full" style="margin:0">The cost cap shown at booking stays the same. If the shipper declines, the lot goes to a co-load partner.</p>
-      <button class="vz-btn full">Move {{n1 $m.Booking.CBM}} CBM</button>
-     </form>
+      <div data-fig-wrap>{{fleetFig . $p}}</div>
+      <div class="metrics">
+        <div><span>Loaded</span><b>{{n1 .CBM}} <small>/ {{n1 .Usable}} CBM</small></b></div>
+        <div><span>Free to sell</span><b>{{n1 (sub .Usable .CBM)}} <small>CBM</small></b></div>
+        <div><span>Chargeable</span><b>{{n1 .WM}} <small>W/M</small></b></div>
+        <div><span>Weight</span><b>{{thousands .Kg}} <small>kg</small></b></div>
+        <div><span>Margin</span><b class="{{if gt .Margin 0.0}}green{{else}}red{{end}}">{{usdSigned .Margin}}</b></div>
+      </div>
+      {{range .RejGroups}}<div class="notloaded"><b>Won't load · {{.Why}}:</b> {{range $j, $l := .Lots}}{{if $j}}, {{end}}{{$l.Name}}{{end}}</div>{{end}}
     </div>
     {{end}}
-    {{end}}
-   </div>
+    <div class="legend-row">
+      <span><svg width="22" height="10" aria-hidden="true"><line class="bx-be" x1="0" y1="5" x2="22" y2="5"/></svg>Break-even</span>
+      <span><svg width="22" height="10" aria-hidden="true"><rect class="bx-free" x="1" y="1" width="20" height="8"/></svg>Free space to sell</span>
+      <span><span class="grade g-A">A</span> Food grade</span><span><span class="grade g-B">B</span> General</span><span><span class="grade g-C">C</span> Heavy duty</span>
+    </div>
+  </section>
+  {{end}}
+
+  {{/* ---------- Manual placement ---------- */}}
+  <details class="card flush fold" id="containers" data-tour="plan-manual" data-remember {{if $d.OpenManual}}open{{end}}>
+    <summary class="card-head pad"><h2>Containers on this sailing</h2><span class="muted small">{{len $p.Boxes}} container{{if ne (len $p.Boxes) 1}}s{{end}} · manual placement, extra boxes and moves</span></summary>
+    <div class="fold-in" data-fig-wrap>
+      {{range $p.Boxes}}{{$pb := .}}
+      <div class="box-block">
+        <div class="row between">
+          <div><b>Container {{.Container.Seq}} · {{.Container.BoxCode}}</b> <span class="grade g-{{.Container.Grade}}">Grade {{.Container.Grade}}</span> <span class="muted small">{{n1 .Box.UsedCBM}} / {{n1 .Box.Usable}} CBM · {{thousands .Box.UsedKg}} kg</span></div>
+          {{if not $d.Locked}}
+          <div class="row">
+            <form method="post" action="/ops/containers/{{.Container.ID}}" class="row" data-keep-scroll>{{template "csrf" $.CSRF}}
+              <select name="box" class="input-sm" style="width:auto" data-autosubmit aria-label="Container type">{{range $d.Specs}}<option value="{{.Code}}" {{if eq .Code $pb.Container.BoxCode}}selected{{end}}>{{.Code}}</option>{{end}}</select>
+              <select name="grade" class="input-sm" style="width:auto" data-autosubmit aria-label="Grade">{{range grades}}<option value="{{.}}" {{if eq . $pb.Container.Grade}}selected{{end}}>Grade {{.}}</option>{{end}}</select>
+            </form>
+            {{if gt (len $p.Boxes) 1}}<form method="post" action="/ops/containers/{{.Container.ID}}/remove" data-confirm="Remove Container {{.Container.Seq}}? Its lots will wait to be placed." data-keep-scroll>{{template "csrf" $.CSRF}}<button class="btn sm danger">Remove</button></form>{{end}}
+          </div>
+          {{end}}
+        </div>
+        {{boxFig . $p}}
+        <ul class="checks row" style="gap:2px 16px">{{range .Box.Checks}}<li class="{{if not .OK}}no{{end}}">{{.Label}}</li>{{end}}</ul>
+      </div>
+      {{end}}
+
+      <div class="table-wrap"><table>
+        <thead><tr><th>Lot</th><th class="right">CBM</th><th>Placed in</th><th>Documents</th><th></th></tr></thead>
+        <tbody>
+        {{range $p.All}}{{$l := .}}
+        <tr data-lot="{{.Booking.ID}}">
+          <td><span class="lot-dot" style="background:{{.Hue}}"></span>{{.Booking.CompanyName}}{{if .Reason}}<div class="small red">Unplaced: {{.Reason}}</div>{{end}}</td>
+          <td class="right num">{{n1 .Booking.CBM}}</td>
+          <td>{{if eq .Booking.Mode "coload"}}<span class="pill amber">Co-load</span>{{else if $d.Locked}}{{if .Booking.ContainerID}}Container{{else}}Unplaced{{end}}{{else}}
+            <form method="post" action="/ops/bookings/{{.Booking.ID}}/place" data-keep-scroll>{{template "csrf" $.CSRF}}
+              <select name="container" class="input-sm place" style="width:auto" data-autosubmit aria-label="Container for {{.Booking.CompanyName}}">
+                <option value="0" {{if not .Booking.ContainerID}}selected{{end}}>Unplaced</option>
+                {{range $p.Boxes}}<option value="{{.Container.ID}}" {{if eq .Container.ID $l.Booking.ContainerID}}selected{{end}}>Container {{.Container.Seq}} · {{.Container.BoxCode}}</option>{{end}}
+              </select></form>{{end}}</td>
+          <td>{{if .MissingDocs}}<span class="pill amber plain">{{join .MissingDocs ", "}} missing</span>{{else}}<span class="pill green plain">Complete</span>{{end}}</td>
+          <td class="right">{{if and (not $d.Locked) (eq .Booking.Mode "pool")}}<a class="btn sm ghost" href="?lot={{.Booking.ID}}#move">Move…</a>{{end}}</td>
+        </tr>
+        {{end}}
+        </tbody>
+      </table></div>
+
+      {{if not $d.Locked}}
+      <div class="row" style="margin-top:12px">
+        <form method="post" action="/ops/sailings/{{$s.ID}}/containers" class="row" data-keep-scroll>{{template "csrf" $.CSRF}}
+          <select name="box" class="input-sm" style="width:auto" aria-label="New container type">{{range $d.Specs}}<option value="{{.Code}}">{{.Code}}</option>{{end}}</select>
+          <select name="grade" class="input-sm" style="width:auto" aria-label="New container grade">{{range grades}}<option value="{{.}}" {{if eq (printf "%s" .) "B"}}selected{{end}}>Grade {{.}}</option>{{end}}</select>
+          <button class="btn sm dashed">+ Add a second container</button>
+        </form>
+        {{if $p.Unplaced}}<form method="post" action="/ops/sailings/{{$s.ID}}/autoplace" data-keep-scroll>{{template "csrf" $.CSRF}}<button class="btn sm">Auto-place waiting lots</button></form>{{end}}
+      </div>
+
+      {{with $d.MoveLot}}{{$m := .}}
+      <div class="card accent" id="move" style="margin-top:14px">
+        <div class="card-band eyebrow">Move {{$m.Booking.CompanyName}} · {{n1 $m.Booking.CBM}} CBM</div>
+        <form method="post" action="/ops/bookings/{{$m.Booking.ID}}/move">{{template "csrf" $.CSRF}}
+          <div class="field"><label>Move to</label>
+            {{if $p.NextSailing}}<label class="check" style="margin-bottom:8px"><input type="radio" name="target" value="next_week" checked> <span>Next sailing · {{sailLabel $p.NextSailing}}{{with $d.NextPlan}}{{with .PrimaryBox}} · Container 1 {{n1 .Box.UsedCBM}} → {{n1 (addf .Box.UsedCBM $m.Booking.CBM)}} CBM{{end}}{{end}}</span></label>{{end}}
+            <label class="check" style="margin-bottom:8px"><input type="radio" name="target" value="extra_box" {{if not $p.NextSailing}}checked{{end}}> <span>A new extra <select name="box" class="input-sm" style="width:auto;display:inline-block" aria-label="Extra container type">{{range $d.Specs}}<option value="{{.Code}}" {{if eq .Code "20GP"}}selected{{end}}>{{.Code}}</option>{{end}}</select> on this sailing</span></label>
+            <label class="check"><input type="radio" name="target" value="coload"> <span>Co-load partner · USD {{n0 $p.ColoadRate}}/CBM</span></label>
+          </div>
+          <div class="field"><label for="reason">Reason shown to the shipper</label><select id="reason" name="reason">{{range moveReasons}}<option>{{.}}</option>{{end}}</select></div>
+          <label class="check" style="margin-bottom:12px"><input type="checkbox" name="ask" checked> <span>Notify the shipper and ask them to accept</span></label>
+          <p class="muted small">Their cost cap stays the same. If they decline, the lot goes to a co-load partner.</p>
+          <button class="btn primary block">Move {{n1 $m.Booking.CBM}} CBM</button>
+        </form>
+      </div>
+      {{end}}
+      {{end}}
+    </div>
   </details>
- </section>
+
+  <details class="card flush fold" data-remember id="rules">
+    <summary class="card-head pad"><h2>Loading rules</h2><span class="muted small">Why a lot can't go in every container</span></summary>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Cargo</th><th>Examples</th><th>Allowed grades</th><th>Can't share with</th></tr></thead>
+      <tbody>
+      {{range rulesTable}}
+      <tr><td><b>{{.Label}}</b></td><td class="muted">{{.Examples}}</td>
+        <td>{{range .AllowedGrades}}<span class="grade g-{{.}}">{{.}}</span> {{else}}<span class="pill red plain">Not pooled in phase 1</span>{{end}}</td>
+        <td>{{range $i, $c := .Clashes}}{{if $i}}, {{end}}{{$c.Label}}{{else}}<span class="faint">Nothing</span>{{end}}</td></tr>
+      {{end}}
+      </tbody>
+    </table></div>
+    <p class="muted small" style="padding:0 16px 14px;margin:0">Usable space is {{pct (mul $p.Stowage 100)}} of the box. Grade A is food grade (clean, fit for fabric), B is general cargo, C is heavy duty. Grade A boxes stay clean: no dyes, chemicals or machinery parts.</p>
+  </details>
 </div>
 
-<section class="vz-rules">
- <div class="vz-card">
-  <div class="vz-hd"><span>Why an LCL lot can't go into every FCL: loading rules the engine applies</span></div>
-  <div class="vz-scroll"><table>
-   <thead><tr><th>Cargo category</th><th>Examples</th><th>Container category</th><th>Allowed grades</th><th>Can't share a box with</th></tr></thead>
-   <tbody>
-   {{range rulesTable}}
-   <tr><td><b>{{.Label}}</b></td><td>{{.Examples}}</td><td>{{.Kind}}</td>
-    <td>{{range .AllowedGrades}}<span class="vz-chip g-{{.}}">{{.}}</span>{{else}}<span class="vz-neg">Not pooled in phase 1</span>{{end}}</td>
-    <td>{{range $i, $c := .Clashes}}{{if $i}}, {{end}}{{$c.Label}}{{else}}Nothing{{end}}</td></tr>
-   {{end}}
-   </tbody>
-  </table></div>
-  <p class="vz-note" style="padding:0 14px 12px">Grades: A · food grade (clean, odour-free, no damage, fit for fabric) · B · general cargo-worthy · C · heavy duty (dents allowed, for machinery parts). Grade A boxes stay clean: no dyes, chemicals or machinery parts.</p>
- </div>
-</section>
+<aside class="stack plan-aside">
+  {{/* ---------- Finalize ---------- */}}
+  <section class="card" id="finalize" data-tour="plan-finalize">
+    <div class="card-head"><h2>Finalize FCL</h2>{{if $d.Locked}}<span class="pill green">{{$s.StatusLabel}}</span>{{end}}</div>
+    <ul class="checks">
+      <li class="{{if not $step1}}no{{end}}">{{if $step1}}Container chosen{{else}}Choose and book a container{{end}}</li>
+      {{range $p.Blockers}}<li class="no" data-blocker>{{.}}</li>{{end}}
+      {{range $p.Warnings}}<li class="bad">{{.}}</li>{{end}}
+      {{if and (not $p.Blockers) (not $p.Warnings)}}<li>Load and weight checks passed</li>{{end}}
+    </ul>
+    <h3 style="margin:14px 0 8px">Vessel</h3>
+    <form method="post" action="/ops/sailings/{{$s.ID}}/vessel" class="stack-sm" data-keep-scroll>{{template "csrf" $.CSRF}}
+      {{range $s.Vessels}}
+      <label class="radio-card {{if eq .ID $s.Vessel.ID}}on{{end}}">
+        <input type="radio" name="vessel" value="{{.ID}}" {{if eq .ID $s.Vessel.ID}}checked{{end}} {{if $d.Locked}}disabled{{end}} data-autosubmit>
+        <span><b>{{.Name}} {{.Voyage}}</b>{{if and (eq .ID $s.Vessel.ID) (not .IsDefault)}} <span class="pill solid" style="font-size:10px">Override</span>{{end}}
+          <span class="muted small" style="display:block">{{.ServiceLabel}} · ETD {{day .ETD}} · {{.TransitDays}} days{{if .Via}} via {{.Via}}{{end}}{{if gt .ExtraPerBox 0.0}} · +USD {{usd0 .ExtraPerBox}}/box{{end}}</span></span>
+      </label>
+      {{end}}
+    </form>
+    {{if not $d.Locked}}
+    <form method="post" action="/ops/sailings/{{$s.ID}}/lock" data-confirm="Finalize the FCL and open bidding? New bookings go to the next sailing, and shippers can't change these bookings after this.">{{template "csrf" $.CSRF}}
+      <button class="btn primary block" style="margin-top:14px" {{if not $p.CanLock}}disabled{{end}}>{{template "icon-lock"}} Finalize FCL and open bidding</button>
+    </form>
+    <p class="lock-note">Locks the bookings and sends a sealed tender to forwarders on this lane.</p>
+    {{else}}
+    <div class="stack-sm" style="margin-top:12px">{{range $p.Boxes}}{{with .Tender}}<a class="btn block" href="/ops/tenders/{{.ID}}">{{.Ref}} · {{.Status}} · {{.Bids}} bid(s)</a>{{end}}{{end}}</div>
+    {{end}}
+  </section>
+
+  {{/* ---------- Bookings ---------- */}}
+  <section class="card flush">
+    <div class="card-head pad" data-tour="plan-bookings"><h2>Bookings</h2>{{if not $d.Locked}}<button class="btn sm ghost" data-open="add-booking">+ Add</button>{{end}}</div>
+    <ul class="lot-list">
+      {{range $p.All}}{{$out := and $best .OutOfBest}}
+      <li class="lot-row {{if or $out .Reason}}bad{{end}}" data-lot="{{.Booking.ID}}">
+        <span class="lot-dot" style="background:{{.Hue}}"></span>
+        <div class="lot-main">
+          <div class="row between" style="flex-wrap:nowrap;gap:8px"><a class="lot-name" href="/ops/bookings/{{.Booking.ID}}">{{.Booking.CompanyName}}</a><span class="row" style="flex-wrap:nowrap;gap:2px"><b class="num nowrap">{{n1 .Booking.CBM}} <span class="faint small">CBM</span></b>{{if and (not $d.Locked) (eq .Booking.Mode "pool")}}<form method="post" action="/ops/bookings/{{.Booking.ID}}/remove" data-confirm="Remove {{.Booking.CompanyName}}'s {{n1 .Booking.CBM}} CBM from this sailing? The booking is cancelled and the shipper told.">{{template "csrf" $.CSRF}}<button class="lot-x" title="Remove booking" aria-label="Remove {{.Booking.CompanyName}}">×</button></form>{{end}}</span></div>
+          <div class="lot-meta"><span class="cat-chip">{{.Booking.Category.Short}}</span><span>{{thousands .Booking.Kg}} kg</span><span>{{n1 .Booking.WM}} W/M</span>{{if .MissingDocs}}<span class="amber">{{len .MissingDocs}} doc{{if gt (len .MissingDocs) 1}}s{{end}} missing</span>{{end}}{{if eq .Booking.Mode "coload"}}<span class="amber">co-load</span>{{end}}</div>
+          {{if $out}}<div class="lot-why">Won't fit the best box: {{.OutOfBest}}</div>{{else if .Reason}}<div class="lot-why">Not in a container: {{.Reason}}</div>{{end}}
+          {{if .PendingMove}}<div class="lot-why soft">Waiting for the shipper to answer: move to {{.PendingMove.TargetLabel}}</div>{{end}}
+          {{if and (not $d.Locked) $p.NextSailing .Rollable}}
+          <div class="lot-ctl"><form method="post" action="/ops/bookings/{{.Booking.ID}}/roll" data-keep-scroll>{{template "csrf" $.CSRF}}<button class="btn sm">Roll to {{$p.NextSailing.Label}}</button></form><a class="btn sm ghost" href="?lot={{.Booking.ID}}#move">Other options</a></div>
+          {{end}}
+        </div>
+      </li>
+      {{else}}
+      <li class="muted small" style="padding:14px 16px">No bookings yet.</li>
+      {{end}}
+    </ul>
+    {{if $p.Held}}<p class="muted small" style="padding:0 16px 14px;margin:0">{{len $p.Held}} booking(s) on a 15-minute hold, not counted yet.</p>{{end}}
+  </section>
+</aside>
 </div>
+
+{{/* ---------- Dialogs ---------- */}}
+{{if not $d.Locked}}
+<dialog id="add-booking">
+  <form method="post" action="/ops/sailings/{{$s.ID}}/bookings" novalidate>{{template "csrf" $.CSRF}}
+    <div class="d-head"><h2>Add a booking</h2><p class="muted small">For a factory that booked by phone or email. They're notified and can upload documents from their portal.</p></div>
+    <div class="d-body">
+      <div class="field"><label for="ab-co">Factory</label><select id="ab-co" name="company"><option value="">Choose a factory</option>{{range $d.Factories}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></div>
+      <div class="grid cols-2" style="gap:10px">
+        <div class="field"><label for="ab-cbm">Volume (CBM)</label><input id="ab-cbm" name="cbm" type="number" min="0.1" step="0.1" placeholder="3.5"></div>
+        <div class="field"><label for="ab-kg">Gross weight (kg)</label><input id="ab-kg" name="kg" type="number" min="1" step="10" placeholder="600"></div>
+      </div>
+      <div class="field"><label for="ab-cat">Cargo category</label><select id="ab-cat" name="category">{{range rulesTable}}{{if ne (printf "%s" .) "dg"}}<option value="{{.}}">{{.Label}}</option>{{end}}{{end}}</select></div>
+    </div>
+    <div class="d-foot"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Add booking</button></div>
+  </form>
+</dialog>
+{{end}}
+
+<dialog id="add-sailing">
+  <form method="post" action="/ops/lanes/{{$s.Lane.ID}}/sailings" novalidate>{{template "csrf" $.CSRF}}
+    <div class="d-head"><h2>Add a sailing · {{$s.Lane.Short}}</h2><p class="muted small">Plan lock and bid close follow your settings. For more vessels and exact times, use Admin → Lanes and sailings.</p></div>
+    <div class="d-body">
+      <div class="grid cols-2" style="gap:10px">
+        <div class="field"><label for="as-v">Vessel</label><input id="as-v" name="vessel" type="text" placeholder="MV Indigo Star"></div>
+        <div class="field"><label for="as-y">Voyage</label><input id="as-y" name="voyage" type="text" placeholder="418W"></div>
+        <div class="field"><label for="as-d">Departure (ETD)</label><input id="as-d" name="etd" type="date" value="{{$d.DefaultETD}}"></div>
+        <div class="field"><label for="as-c">CFS cut-off, days before</label><input id="as-c" name="cutoff" type="number" min="1" max="7" value="2"></div>
+      </div>
+    </div>
+    <div class="d-foot"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Add sailing</button></div>
+  </form>
+</dialog>
+
+<dialog id="lane-settings" class="wide">
+  <div class="d-head"><h2>Lane settings · {{$s.Lane.Short}}</h2><p class="muted small">The containers you can book on this lane, and the numbers the planner uses.</p></div>
+  <div class="d-body">
+    <h3 style="margin-bottom:8px">Container options</h3>
+    <div class="opt-list">
+      {{range $p.Fleet}}
+      <div class="row between opt-li">
+        <span><b>{{.Option.Spec.Code}}</b> <span class="grade g-{{.Option.Grade}}">Grade {{.Option.Grade}}</span> <span class="muted small">USD {{thousands .Option.Cost}} all-in</span></span>
+        <form method="post" action="/ops/lane-options/{{.Option.ID}}/remove" data-keep-scroll>{{template "csrf" $.CSRF}}<button class="btn sm ghost danger-text" aria-label="Remove {{.Option.Spec.Code}} grade {{.Option.Grade}} option">Remove</button></form>
+      </div>
+      {{else}}<p class="muted small">No container options yet.</p>{{end}}
+    </div>
+    <form method="post" action="/ops/lanes/{{$s.Lane.ID}}/options" class="opt-add" novalidate data-keep-scroll>{{template "csrf" $.CSRF}}
+      <div class="field"><label for="lo-b">Type</label><select id="lo-b" name="box">{{range $d.Specs}}<option value="{{.Code}}">{{.Code}} · {{.Name}}</option>{{end}}</select></div>
+      <div class="field"><label for="lo-g">Grade</label><select id="lo-g" name="grade">{{range grades}}<option value="{{.}}">{{.Label}}</option>{{end}}</select></div>
+      <div class="field"><label for="lo-c">All-in cost (USD)</label><input id="lo-c" name="cost" type="number" step="10" value="2200"><div class="help">Freight, THC and CFS stuffing</div></div>
+      <div class="field" style="align-self:start;padding-top:22px"><button class="btn">Add option</button></div>
+    </form>
+
+    <h3 style="margin:18px 0 8px">Loading and money</h3>
+    <form method="post" action="/ops/lanes/{{$s.Lane.ID}}/money" data-keep-scroll>{{template "csrf" $.CSRF}}
+      <div class="field"><label>Usable space (stowage): <b data-range-out>{{printf "%.0f" (mul $p.Stowage 100)}}%</b></label><input name="eff" type="range" min="70" max="95" step="1" value="{{printf "%.0f" (mul $p.Stowage 100)}}" style="width:100%;accent-color:var(--brand)"><div class="help">Applies to every lane.</div></div>
+      <div class="grid cols-2" style="gap:10px">
+        <div class="field"><label for="m-s">Selling price per W/M (USD)</label><input id="m-s" name="sell" type="number" step="1" value="{{printf "%g" $p.Sell}}"><div class="help">Also the estimate factories see.</div></div>
+        <div class="field"><label for="m-h">Handling cost per W/M (USD)</label><input id="m-h" name="hand" type="number" step="1" value="{{printf "%g" $p.Handling}}"></div>
+      </div>
+      <div class="row end"><button class="btn primary">Save</button></div>
+    </form>
+  </div>
+  <div class="d-foot"><button type="button" class="btn" data-close>Close</button></div>
+</dialog>
 {{end}}

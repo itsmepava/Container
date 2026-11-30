@@ -75,6 +75,16 @@ The demo includes:
 
 ## Forwarder mobile app
 
+Quickest way to try it in a browser: with the server running (`./start.sh`), open a second terminal and run
+
+```bash
+./mobile.sh
+```
+
+It needs no sudo. If your Node.js is older than 22.13, it downloads Node 22 into `.tools/` for this project only. Sign in with `0770000001` or `0770000002`.
+
+To run it on a phone or with your own Node:
+
 ```bash
 cd mobile && npm install
 ```

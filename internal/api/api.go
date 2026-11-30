@@ -636,7 +636,8 @@ func (x *API) documentLink(w http.ResponseWriter, r *http.Request) {
 		x.err(w, err)
 		return
 	}
-	ok(w, map[string]string{"url": x.app.Cfg.BaseURL + "/api/v1/files/" + chi.URLParam(r, "id") + "?" + q})
+	path := "/api/v1/files/" + chi.URLParam(r, "id") + "?" + q
+	ok(w, map[string]string{"url": x.app.Cfg.BaseURL + path, "path": path})
 }
 
 func (x *API) signedFile(w http.ResponseWriter, r *http.Request) {

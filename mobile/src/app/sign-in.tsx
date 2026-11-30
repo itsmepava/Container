@@ -5,6 +5,7 @@ import { Banner, Body, Button, Eyebrow, Field, H1 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/lib/theme';
+import { ServerSetting } from '@/components/ServerSetting';
 
 export default function SignIn() {
   const t = useTheme();
@@ -60,6 +61,7 @@ export default function SignIn() {
             {error ? <Banner tone="red" text={error} /> : null}
             <Button title="Send code" onPress={sendCode} loading={busy} disabled={phone.replace(/\D/g, '').length < 9} testID="send-code" />
             <Body small muted>We'll text you a 6-digit code. Standard SMS rates may apply.</Body>
+            <ServerSetting />
           </>
         ) : (
           <>

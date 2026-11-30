@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 
@@ -98,9 +99,27 @@ func runDemo(ctx context.Context, cfg config.Config, args []string, log *slog.Lo
     admin@eimsky.test     everything
     jaaf@eimsky.test      insights
 
+  Forwarders: sign in at %s/b/login with 0770000001 or 0770000002.
+%s
   Press Ctrl+C to stop. Your demo data is kept in %s
   (run with --reset to start fresh).
 
-`, cfg.BaseURL, app.DemoPassword, dir)
+`, cfg.BaseURL, app.DemoPassword, cfg.BaseURL, phoneHint(*port), dir)
 	return serve(ctx, a, cfg, log)
+}
+
+// phoneHint tells testers which address a phone on the same Wi-Fi should use.
+func phoneHint(port int) string {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return ""
+	}
+	for _, a := range addrs {
+		ipn, ok := a.(*net.IPNet)
+		if !ok || ipn.IP.IsLoopback() || ipn.IP.To4() == nil || !ipn.IP.IsPrivate() {
+			continue
+		}
+		return fmt.Sprintf("  On a phone on the same Wi-Fi (Android app, or a browser), use:  %s:%d\n", ipn.IP.String(), port)
+	}
+	return ""
 }

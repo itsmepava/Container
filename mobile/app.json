@@ -24,7 +24,8 @@
       "package": "com.eimsky.forwarder",
       "permissions": [
         "CAMERA"
-      ]
+      ],
+      "versionCode": 1
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -48,7 +49,15 @@
           "cameraPermission": "Take a photo of your licence or booking confirmation to upload it."
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
     ],
     "scheme": "eimsky",
     "primaryColor": "#292728",

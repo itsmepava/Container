@@ -1,12 +1,66 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-// API base URL: EXPO_PUBLIC_API_URL wins, then app.json extra.apiUrl.
-export const API_URL: string = (
+import { getItem, setItem } from './storage';
+
+// API base URL. A server address saved on the phone (Settings on the sign-in
+// screen) wins; then EXPO_PUBLIC_API_URL; then app.json extra.apiUrl.
+export const DEFAULT_API_URL: string = (
   process.env.EXPO_PUBLIC_API_URL ||
   (Constants.expoConfig?.extra as { apiUrl?: string } | undefined)?.apiUrl ||
   'http://localhost:8080'
 ).replace(/\/$/, '');
+
+const SERVER_KEY = 'eimsky.server';
+let apiUrl = DEFAULT_API_URL;
+let loaded: Promise<void> | null = null;
+
+/** Loads the saved server address once. */
+export function loadServer(): Promise<void> {
+  if (!loaded) {
+    loaded = getItem(SERVER_KEY)
+      .then(v => { if (v) apiUrl = v; })
+      .catch(() => {});
+  }
+  return loaded;
+}
+
+export function getServer(): string {
+  return apiUrl;
+}
+
+/** Normalises what someone typed: adds http:// and the default port. */
+export function normalizeServer(input: string): string {
+  let s = input.trim().replace(/\/+$/, '');
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+  // A bare IP address (a computer on the Wi-Fi) means the demo server's port.
+  // (Parsed by hand: React Native's URL class doesn't support host and port.)
+  const m = s.match(/^(http):\/\/(\d+\.\d+\.\d+\.\d+)(\/.*)?$/i);
+  if (m) s = `${m[1]}://${m[2]}:8080${m[3] ?? ''}`;
+  return s;
+}
+
+/** Checks the address answers like an Eimsky server, then saves it. */
+export async function setServer(input: string): Promise<string> {
+  const url = normalizeServer(input);
+  if (!url) throw new ApiError(0, 'Enter the server address.');
+  try {
+    const res = await fetch(`${url}/api/v1/meta`, { headers: { Accept: 'application/json' } });
+    const data = await res.json();
+    if (!res.ok || !data?.inclusions) throw new Error('not eimsky');
+  } catch {
+    throw new ApiError(0, `Can't reach an Eimsky server at ${url}. Check the address and that this phone is on the same Wi-Fi.`);
+  }
+  apiUrl = url;
+  await setItem(SERVER_KEY, url);
+  return url;
+}
+
+/** True when the app still points at localhost on a real phone. */
+export function needsServer(): boolean {
+  return Platform.OS !== 'web' && /localhost|127\.0\.0\.1/.test(apiUrl);
+}
 
 export class ApiError extends Error {
   status: number;
@@ -30,9 +84,10 @@ async function request<T>(method: string, path: string, body?: unknown, form?: F
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  await loadServer();
   let res: Response;
   try {
-    res = await fetch(`${API_URL}/api/v1${path}`, {
+    res = await fetch(`${apiUrl}/api/v1${path}`, {
       method,
       headers,
       body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
@@ -181,7 +236,12 @@ export const api = {
   award: (id: number) => request<Award>('GET', `/tenders/${id}/award`),
   uploadConfirmation: async (id: number, file: PickedFile) => request<Doc>('POST', `/tenders/${id}/confirmation`, undefined, await formWith(file)),
   uploadTenderDoc: async (id: number, kind: 'booking_confirmation' | 'bl_copy', file: PickedFile) => request<Doc>('POST', `/tenders/${id}/documents`, undefined, await formWith(file, { kind })),
-  documentLink: (id: number) => request<{ url: string }>('GET', `/documents/${id}/link`),
+  // Build the link from the server this app talks to (the server's own idea of
+  // its address can be "localhost", which a phone can't open).
+  documentLink: async (id: number) => {
+    const r = await request<{ url: string; path?: string }>('GET', `/documents/${id}/link`);
+    return { url: r.path ? `${apiUrl}${r.path}` : r.url };
+  },
   savePushToken: (token: string, platform: string) => request<{ ok: boolean }>('POST', '/push-token', { token, platform }),
   notifications: () => request<{ items: Notice[]; unread: number }>('GET', '/notifications'),
   markRead: (id = 0) => request<{ ok: boolean }>('POST', '/notifications/read', { id }),

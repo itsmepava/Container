@@ -589,7 +589,7 @@ func (s *Server) factoryHome(w http.ResponseWriter, r *http.Request) {
 				}
 				d.Todos = append(d.Todos, homeTodo{Title: "Upload the " + funcs["docNames"].(func([]string) string)(ms) + " for " + b.Ref,
 					Detail: fmt.Sprintf("Due before the CFS cut-off for %s, %s.", b.Sailing.Lane.Short(), b.Sailing.Label()),
-					Href: fmt.Sprintf("/f/bookings/%d#documents", b.ID), Action: "Upload", Due: &cut, Tone: tone})
+					Href:   fmt.Sprintf("/f/bookings/%d#documents", b.ID), Action: "Upload", Due: &cut, Tone: tone})
 			}
 		}
 		if b.Status == "booked" || (b.Status == "held" && b.Active(s.app.Now())) {

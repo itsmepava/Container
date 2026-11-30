@@ -131,10 +131,10 @@ func (a *App) SeedDemo(ctx context.Context) error {
 		return id
 	}
 
-	adminID := user(0, RoleAdmin, "Nadia Perera", "admin@eimsky.test", "")
-	user(0, RoleOps, "Ravi Fernando", "ops@eimsky.test", "")
+	adminID := user(0, RoleAdmin, "Admin", "admin@eimsky.test", "")
+	user(0, RoleOps, "Ops", "ops@eimsky.test", "")
 	jaaf := company("association", "Joint Apparel Association Forum", "", "approved")
-	user(jaaf, RoleViewer, "JAAF Secretariat", "jaaf@eimsky.test", "")
+	user(jaaf, RoleViewer, "JAAF", "jaaf@eimsky.test", "")
 	admin, _ := a.UserByID(ctx, adminID)
 
 	names := []string{"Ceylon Weave Mills", "Kandy Knit Works", "Galle Trim House", "Negombo Apparel", "Lagoon Fabrics", "Palmyra Packaging",
@@ -148,21 +148,21 @@ func (a *App) SeedDemo(ctx context.Context) error {
 		if i == 0 {
 			email = "factory@eimsky.test"
 		}
-		factoryUsers = append(factoryUsers, user(cid, RoleFactoryAdmin, []string{"Amal Silva", "Dilani Jayasuriya", "Kasun Wickrama", "Shanika De Mel", "Ruwan Bandara", "Tharushi Peris", "Chamara Dias", "Ishara Gunasekara", "Nimal Rajapakse", "Sachini Herath"}[i], email, fmt.Sprintf("+9477100%04d", i+1)))
+		factoryUsers = append(factoryUsers, user(cid, RoleFactoryAdmin, map[bool]string{true: "Factory admin", false: nm + " admin"}[i == 0], email, fmt.Sprintf("+9477100%04d", i+1)))
 	}
-	user(factories[0], RoleFactoryStaff, "Pradeep Kumara", "staff@eimsky.test", "")
+	user(factories[0], RoleFactoryStaff, "Factory staff", "staff@eimsky.test", "")
 	pendingFactory := company("factory", "Matara Garments", "PV-20001", "pending")
-	user(pendingFactory, RoleFactoryAdmin, "Hasini Abeysekera", "matara@eimsky.test", "")
+	user(pendingFactory, RoleFactoryAdmin, "Matara Garments admin", "matara@eimsky.test", "")
 
 	fwNames := []string{"Blue Harbour Logistics", "Serendib Freight", "Lionport Shipping", "Monsoon Cargo", "Spice Route Forwarding", "Pearl Line Logistics"}
 	var fws []int64
 	for i, nm := range fwNames {
 		cid := company("forwarder", nm, fmt.Sprintf("FF-%04d", 311+i), "approved")
 		fws = append(fws, cid)
-		user(cid, RoleForwarder, []string{"Asanka Mendis", "Dinesh Ratnayake", "Gayan Fonseka", "Lakmal Senanayake", "Roshan Weerasinghe", "Upeksha Karunaratne"}[i], fmt.Sprintf("forwarder%d@eimsky.test", i+1), fmt.Sprintf("+9477000%04d", i+1))
+		user(cid, RoleForwarder, nm, fmt.Sprintf("forwarder%d@eimsky.test", i+1), fmt.Sprintf("+9477000%04d", i+1))
 	}
 	pendingFw := company("forwarder", "New Wave Forwarders", "FF-0999", "pending")
-	user(pendingFw, RoleForwarder, "Sunil Jayawardena", "", "+94770000009")
+	user(pendingFw, RoleForwarder, "New Wave Forwarders", "", "+94770000009")
 
 	// Lanes.
 	lane := func(o, d string, cfs string, box string, rates map[string]float64, coload, est float64) int64 {

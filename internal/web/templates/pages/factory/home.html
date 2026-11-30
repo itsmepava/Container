@@ -9,7 +9,7 @@
 {{end}}
 
 <div class="page-head">
-  <div><h1>{{$d.Greeting}}, {{firstName .User.Name}}</h1><div class="sub">{{.User.CompanyName}} · {{if $d.Todos}}{{len $d.Todos}} thing{{if gt (len $d.Todos) 1}}s{{end}} need{{if eq (len $d.Todos) 1}}s{{end}} you{{else}}nothing needs you right now{{end}}</div></div>
+  <div><h1>{{$d.Greeting}}, {{.User.Name}}</h1><div class="sub">{{.User.CompanyName}} · {{if $d.Todos}}{{len $d.Todos}} thing{{if gt (len $d.Todos) 1}}s{{end}} need{{if eq (len $d.Todos) 1}}s{{end}} you{{else}}nothing needs you right now{{end}}</div></div>
   {{if $d.Approved}}<a class="btn primary lg" href="/f/book">{{template "icon-plus"}} Book space</a>{{end}}
 </div>
 

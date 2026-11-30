@@ -51,5 +51,10 @@
       "/node_modules/",
       "/dist/"
     ]
+  },
+  "overrides": {
+    "test-exclude": {
+      "glob": "^13.0.7"
+    }
   }
 }

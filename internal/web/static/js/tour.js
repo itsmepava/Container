@@ -20,6 +20,7 @@
   var welcome = {
     factory: [
       { title: "Welcome to Eimsky", body: "Eimsky pools your LCL raw-material imports with other factories into full containers. You pay your share of one box, and never more than the estimate you see when you book." },
+      { at: "nav:/f/home", title: "Your home page", body: "What needs doing (documents, holds to confirm, move requests) and how each shipment is going." },
       { at: "nav:/f/book", title: "1 · Book space", body: "Pick the lane and sailing week, then add your cargo: HS code, number of cartons or rolls, size in centimetres and kg each. You see the space left and your capped cost as you type." },
       { at: "nav:/f/bookings", title: "2 · Upload documents and follow progress", body: "Each booking shows what to upload (commercial invoice, any licence) and a tracker: booked, FCL finalized, bids closed, awarded, invoiced. You get emails at each step." },
       { at: "nav:/f/invoices", title: "3 · Invoices", body: "Once a forwarder wins your box and your documents are complete, your invoice appears here as a PDF." },
@@ -58,6 +59,7 @@
       { at: "bk-cost", title: "Your cost", body: "Your share of the winning bid plus the Eimsky fee, never above this estimate." }
     ],
     "ops/pools": [
+      { at: "pools-attention", title: "Needs attention", body: "What to act on now, most urgent first: tenders to award, plans about to lock, missing documents." },
       { at: "pools-table", title: "This week's pools", body: "Each sailing with its fill, CBM and plan-lock time. Click a row to see its container and options." },
       { at: "pools-decide", title: "Decide", body: "Own box, co-load everything, a smaller box plus co-load for the rest, or roll to next week. The cheapest per CBM is marked." }
     ],

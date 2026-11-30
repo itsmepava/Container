@@ -3,7 +3,9 @@ package web
 import (
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/itsmepava/container/internal/app"
@@ -15,6 +17,7 @@ func (s *Server) factoryRoutes(r chi.Router) {
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, homeFor(userOf(r)), http.StatusSeeOther)
 	})
+	r.Get("/home", s.factoryHome)
 	r.Get("/book", s.bookPage)
 	r.Post("/book/quote", s.bookQuote)
 	r.Post("/book", s.bookPost)
@@ -525,4 +528,104 @@ func (s *Server) teamActive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.done(w, r, "Saved.", "/f/team")
+}
+
+// ---------- Factory home ----------
+
+type homeTodo struct {
+	Title, Detail, Href, Action string
+	Due                         *time.Time
+	Tone                        string // warn, bad, info
+}
+
+type factoryHomeData struct {
+	Greeting    string
+	Approved    bool
+	Status      string
+	Todos       []homeTodo
+	Active      []bookingRow
+	Invoices    []*app.Invoice
+	ActiveCount int
+	ActiveCBM   float64
+	Outstanding int64
+	OpenInv     int
+	PaidCents   int64
+}
+
+func (s *Server) factoryHome(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	u := userOf(r)
+	now := s.app.Now().In(domain.Colombo)
+	d := factoryHomeData{Approved: u.Approved(), Status: u.CompanyStatus}
+	switch h := now.Hour(); {
+	case h < 12:
+		d.Greeting = "Good morning"
+	case h < 17:
+		d.Greeting = "Good afternoon"
+	default:
+		d.Greeting = "Good evening"
+	}
+	bs, err := s.app.CompanyBookings(ctx, u.CompanyID, false)
+	if err != nil {
+		s.fail(w, r, err, "")
+		return
+	}
+	missing, _ := s.app.MissingDocs(ctx, bs)
+	for _, b := range bs {
+		switch {
+		case b.Status == "held" && b.Active(s.app.Now()):
+			d.Todos = append(d.Todos, homeTodo{Title: "Confirm " + b.Ref, Detail: fmt.Sprintf("%.2f CBM on %s, %s is held for you.", b.CBM, b.Sailing.Lane.Short(), b.Sailing.Label()),
+				Href: fmt.Sprintf("/f/bookings/%d", b.ID), Action: "Confirm", Due: b.HoldExpiresAt, Tone: "warn"})
+		case b.Status == "booked":
+			if m := s.app.PendingMoveFor(ctx, b.ID); m != nil {
+				d.Todos = append(d.Todos, homeTodo{Title: "Answer a move request for " + b.Ref, Detail: "Eimsky asks to move your cargo to " + m.TargetLabel() + ". Your cost cap stays the same.",
+					Href: fmt.Sprintf("/f/bookings/%d", b.ID), Action: "Answer", Tone: "warn"})
+			}
+			if ms := missing[b.ID]; len(ms) > 0 {
+				cut := b.Sailing.CFSCutoff
+				tone := "info"
+				if cut.Sub(s.app.Now()) < 72*time.Hour {
+					tone = "bad"
+				}
+				d.Todos = append(d.Todos, homeTodo{Title: "Upload the " + funcs["docNames"].(func([]string) string)(ms) + " for " + b.Ref,
+					Detail: fmt.Sprintf("Due before the CFS cut-off for %s, %s.", b.Sailing.Lane.Short(), b.Sailing.Label()),
+					Href: fmt.Sprintf("/f/bookings/%d#documents", b.ID), Action: "Upload", Due: &cut, Tone: tone})
+			}
+		}
+		if b.Status == "booked" || (b.Status == "held" && b.Active(s.app.Now())) {
+			if !b.Priced() || b.Sailing.Vessel() == nil || b.Sailing.Vessel().ETA.After(s.app.Now()) {
+				d.Active = append(d.Active, bookingRow{B: b, Steps: s.app.Progress(ctx, b), Missing: missing[b.ID]})
+				d.ActiveCount++
+				d.ActiveCBM += b.CBM
+			}
+		}
+	}
+	sort.SliceStable(d.Todos, func(i, j int) bool {
+		if d.Todos[i].Due == nil {
+			return false
+		}
+		if d.Todos[j].Due == nil {
+			return true
+		}
+		return d.Todos[i].Due.Before(*d.Todos[j].Due)
+	})
+	if len(d.Active) > 5 {
+		d.Active = d.Active[:5]
+	}
+	if inv, err := s.app.Invoices(ctx, u.CompanyID, ""); err == nil {
+		for _, i := range inv {
+			if i.Status == "paid" {
+				d.PaidCents += i.TotalCents
+			} else {
+				d.Outstanding += i.TotalCents
+				d.OpenInv++
+			}
+		}
+		if len(inv) > 4 {
+			inv = inv[:4]
+		}
+		d.Invoices = inv
+	}
+	d.ActiveCBM = domain.Round(d.ActiveCBM, 2)
+	s.render(w, r, "factory/home", s.page(r, "Home", d))
 }

@@ -37,7 +37,13 @@ var funcs = template.FuncMap{
 		}
 		return nil
 	},
-	"money":      domain.Money,
+	"money": domain.Money,
+	"firstName": func(name string) string {
+		if f := strings.Fields(name); len(f) > 0 {
+			return f[0]
+		}
+		return name
+	},
 	"moneyShort": domain.MoneyShort,
 	"moneyP": func(c *int64) string {
 		if c == nil {

@@ -63,6 +63,7 @@ type poolsData struct {
 	Selected     *app.PoolCard
 	Plan         *app.Planner
 	NextDecision *app.PoolCard
+	Attention    []app.Attention
 }
 
 func (s *Server) poolsPage(w http.ResponseWriter, r *http.Request) {
@@ -111,6 +112,7 @@ func (s *Server) poolsPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	d.Attention, _ = s.app.OpsAttention(ctx, userOf(r))
 	p := s.page(r, fmt.Sprintf("Import lane pools · Week %d", wk), d)
 	s.render(w, r, "ops/pools", p)
 }

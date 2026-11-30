@@ -28,10 +28,7 @@ func homeFor(u *app.User) string {
 	case u.IsStaff():
 		return "/ops/pools"
 	case u.IsFactory():
-		if !u.Approved() {
-			return "/f/bookings"
-		}
-		return "/f/book"
+		return "/f/home"
 	case u.IsViewer():
 		return "/insights"
 	case u.IsForwarder():

@@ -80,6 +80,7 @@
 {{if eq .Area "factory"}}
   <div class="sb-group">
     <div class="sb-label">Shipping</div>
+    {{template "navlink" (dict "Href" "/f/home" "Icon" "grid" "Label" "Home" "On" (pathIs .Path "/f/home"))}}
     {{template "navlink" (dict "Href" "/f/book" "Icon" "plus" "Label" "New booking" "On" (pathIs .Path "/f/book"))}}
     {{template "navlink" (dict "Href" "/f/bookings" "Icon" "list" "Label" "My bookings" "On" (has .Path "/f/bookings"))}}
     {{template "navlink" (dict "Href" "/f/invoices" "Icon" "receipt" "Label" "Invoices" "On" (has .Path "/f/invoices"))}}

@@ -13,6 +13,19 @@
   </div>
 </div>
 
+{{if $d.Attention}}
+<section class="card flush" style="margin-bottom:16px" data-tour="pools-attention">
+  <div class="card-head pad"><h2>Needs attention</h2><span class="muted small">{{len $d.Attention}} item{{if gt (len $d.Attention) 1}}s{{end}}, most urgent first</span></div>
+  <ul class="todo-list">
+    {{range $d.Attention}}
+    <li class="todo {{.Tone}}"><span class="todo-dot"></span>
+      <div class="todo-main"><b>{{.Title}}</b><div class="muted small">{{.Detail}}{{with .Due}} · {{if past .}}was due {{ago .}}{{else}}due in <span data-countdown="{{iso .}}">{{until .}}</span>{{end}}{{end}}</div></div>
+      <a class="btn sm {{if eq .Tone "bad"}}primary{{end}}" href="{{.Href}}">{{.Action}}</a></li>
+    {{end}}
+  </ul>
+</section>
+{{end}}
+
 {{if $d.Cards}}
 <div class="card flush" style="margin-bottom:16px" data-tour="pools-table">
   <div class="table-wrap"><table class="table-card">
@@ -61,8 +74,9 @@
         </ul>
       </div>
       <div>
-        <h3 style="margin-bottom:6px">Break-even</h3>
-        <p class="muted small">Own box beats co-load from {{n1 $p.BreakEvenCBM}} CBM ({{pct $p.BreakEvenPct}} full), freight only, on an expected bid of USD {{usd0 $p.ExpectedBid}} and co-load at USD {{n0 $p.ColoadRate}}/CBM.</p>
+        <h3 style="margin-bottom:6px">Best container</h3>
+        {{with $p.BestFleetPlan}}<p class="muted small">{{.Option.Spec.Code}} grade {{.Option.Grade}}: {{len .Fit}} lots, {{pct100 .Fill}} full, margin {{usdSigned .Margin}}. <a href="/ops/sailings/{{$s.ID}}/plan">Compare in the load planner</a>.</p>
+        {{else}}<p class="muted small">No container option breaks even yet at USD {{printf "%g" $p.Sell}} per W/M. Co-load is USD {{n0 $p.ColoadRate}}/CBM.</p>{{end}}
       </div>
     </div>
   </section>

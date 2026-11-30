@@ -1,0 +1,85 @@
+{{define "heading"}}Home{{end}}
+{{define "content"}}
+{{$d := .D}}
+{{if not $d.Approved}}
+<div class="alert {{if eq $d.Status "pending"}}warn{{else}}bad{{end}}" style="margin-bottom:18px"><div>
+  {{if eq $d.Status "pending"}}<b>Thanks for registering.</b> Eimsky checks new factories within one working day. You'll get an email when you can book.
+  {{else}}<b>Your account is {{$d.Status}}.</b> Contact Eimsky for help.{{end}}
+</div></div>
+{{end}}
+
+<div class="page-head">
+  <div><h1>{{$d.Greeting}}, {{firstName .User.Name}}</h1><div class="sub">{{.User.CompanyName}} · {{if $d.Todos}}{{len $d.Todos}} thing{{if gt (len $d.Todos) 1}}s{{end}} need{{if eq (len $d.Todos) 1}}s{{end}} you{{else}}nothing needs you right now{{end}}</div></div>
+  {{if $d.Approved}}<a class="btn primary lg" href="/f/book">{{template "icon-plus"}} Book space</a>{{end}}
+</div>
+
+<div class="grid cols-4" style="margin-bottom:16px">
+  <a class="card stat link-card" href="/f/bookings"><div class="label">Active bookings</div><div class="value">{{$d.ActiveCount}}</div><div class="hint">{{n1 $d.ActiveCBM}} CBM on the water or waiting</div></a>
+  <div class="card stat"><div class="label">To do</div><div class="value {{if $d.Todos}}amber{{end}}">{{len $d.Todos}}</div><div class="hint">{{if $d.Todos}}see the list below{{else}}all clear{{end}}</div></div>
+  <a class="card stat link-card" href="/f/invoices"><div class="label">Open invoices</div><div class="value">{{$d.OpenInv}}</div><div class="hint">USD {{money $d.Outstanding}} to pay</div></a>
+  <a class="card stat link-card" href="/f/invoices"><div class="label">Paid so far</div><div class="value">USD {{moneyShort $d.PaidCents}}</div><div class="hint">across all invoices</div></a>
+</div>
+
+<div class="grid cols-main">
+  <div class="stack">
+    <section class="card flush">
+      <div class="card-head pad"><h2>To do</h2></div>
+      {{if $d.Todos}}
+      <ul class="todo-list">
+        {{range $d.Todos}}
+        <li class="todo {{.Tone}}">
+          <span class="todo-dot"></span>
+          <div class="todo-main"><b>{{.Title}}</b><div class="muted small">{{.Detail}}{{with .Due}} · due in <span data-countdown="{{iso .}}">{{until .}}</span>{{end}}</div></div>
+          <a class="btn sm {{if ne .Tone "info"}}primary{{end}}" href="{{.Href}}">{{.Action}}</a>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <div class="empty" style="padding:24px"><h3>You're all caught up</h3><p>New tasks, such as documents to upload, appear here.</p></div>
+      {{end}}
+    </section>
+
+    <section class="card flush">
+      <div class="card-head pad"><h2>Shipments in progress</h2><a class="btn sm ghost" href="/f/bookings">All bookings</a></div>
+      {{if $d.Active}}
+      <ul class="ship-list">
+        {{range $d.Active}}{{$b := .B}}
+        <li>
+          <a class="ship" href="/f/bookings/{{$b.ID}}">
+            <div class="row between" style="flex-wrap:nowrap"><span><b class="mono">{{$b.Ref}}</b> <span class="muted">· {{$b.Sailing.Lane.Short}} · {{$b.Sailing.Label}}</span></span><span class="num"><b>{{n2 $b.CBM}}</b> <span class="muted small">CBM</span></span></div>
+            <div class="mini-track">{{range .Steps}}<span class="{{if .Done}}done{{else if .Active}}now{{end}}" title="{{.Title}}"></span>{{end}}</div>
+            <div class="small muted">{{$done := true}}{{range .Steps}}{{if .Active}}{{$done = false}}<b class="ink">{{.Title}}:</b> {{.Now}}{{end}}{{end}}{{if $done}}Complete{{end}}{{if $b.Priced}} · final cost USD {{moneyP $b.TotalCents}}{{else}} · up to USD {{moneyShort $b.CapCents}}{{end}}</div>
+          </a>
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <div class="empty" style="padding:24px"><h3>No shipments yet</h3><p>Book only the space you need on next week's pooled container.</p>{{if $d.Approved}}<a class="btn primary" href="/f/book">Book space</a>{{end}}</div>
+      {{end}}
+    </section>
+  </div>
+
+  <aside class="stack">
+    <section class="card">
+      <h3 style="margin-bottom:8px">How Eimsky works</h3>
+      <ol class="how">
+        <li><b>Book</b> only the space you need, any week.</li>
+        <li><b>Upload</b> your invoice and any licence before the cut-off.</li>
+        <li><b>Forwarders bid</b> for the full container. You never pay more than your estimate.</li>
+        <li><b>Pay</b> one invoice for your share.</li>
+      </ol>
+      <button class="btn sm ghost" type="button" data-tour-restart>Replay the tour</button>
+    </section>
+    <section class="card flush">
+      <div class="card-head pad"><h3>Recent invoices</h3><a class="btn sm ghost" href="/f/invoices">All</a></div>
+      {{if $d.Invoices}}
+      <ul class="inv-list">
+        {{range $d.Invoices}}
+        <li><a href="/f/bookings/{{.BookingID}}/invoice.pdf"><span><b class="mono">{{.Number}}</b><span class="faint small" style="display:block">{{.BookingRef}}</span></span><span class="right"><b class="num">USD {{money .TotalCents}}</b><span style="display:block">{{if eq .Status "paid"}}<span class="pill green plain">Paid</span>{{else}}<span class="pill amber plain">Due</span>{{end}}</span></span></a></li>
+        {{end}}
+      </ul>
+      {{else}}<p class="muted small" style="padding:0 16px 14px;margin:0">Invoices appear once a forwarder wins your box and documents are complete.</p>{{end}}
+    </section>
+  </aside>
+</div>
+{{end}}

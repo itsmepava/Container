@@ -6,7 +6,7 @@ Eimsky pools apparel factories' LCL raw-material imports into full containers. F
 |---|---|---|
 | Factories (shippers) | Web: `/f` | Book space, see the space left and a capped cost estimate, upload documents, follow progress, download invoices, answer move requests, manage their team |
 | Eimsky ops and admins | Web: `/ops`, `/admin` | Lane pools board, own-box/co-load/hybrid decision, load planner (CBM container visualizer: lane and sailing picker, bookings, container options per lane, loading and money, to-scale 3D boxes, convert to FCL, roll, loading rules), tenders and awards with audited overrides, bookings, invoices, lanes and sailings, company approvals, users, settings, audit log |
-| Forwarders | Mobile (iOS and Android) | Register with documents and lanes, get push notifications for new tenders, place sealed bids, see awards with shipper contacts and documents, upload booking confirmations |
+| Forwarders | Web: `/b` (bidder portal) and mobile (iOS and Android), same account | Register with documents and lanes, get push notifications for new tenders, place sealed bids, see awards with shipper contacts and documents, upload booking confirmations |
 | JAAF / FAAMA | Web: `/insights` | Anonymised totals: volume, fill, all-in cost, cargo mix, by lane and HS code. Figures from fewer than 3 factories are hidden |
 
 The web app uses the Eimsky brand (charcoal, green and lime; Bricolage Grotesque and DM Sans) with a sidebar workspace and light, dark and automatic themes: use the sun/moon button in the top bar or the account menu.
@@ -57,7 +57,7 @@ Web accounts use the password `eimsky-demo`:
 | `admin@eimsky.test` | Eimsky admin |
 | `jaaf@eimsky.test` | Association viewer |
 
-Forwarders sign in on the mobile app with their phone number. In dev mode the one-time code appears on screen.
+Forwarders sign in with their phone number, on the web at `/b/login` ("Forwarder? Sign in with your phone" on the sign-in page) or in the mobile app. In dev mode the one-time code appears on screen.
 
 | Phone | Forwarder |
 |---|---|

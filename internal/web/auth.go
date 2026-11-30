@@ -32,7 +32,10 @@ func homeFor(u *app.User) string {
 	case u.IsViewer():
 		return "/insights"
 	case u.IsForwarder():
-		return "/account"
+		if u.CompanyID == 0 || u.CompanyStatus != "approved" {
+			return "/b/profile"
+		}
+		return "/b/tenders"
 	}
 	return "/account"
 }
@@ -81,7 +84,7 @@ func (s *Server) loginPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.IsForwarder() {
-		show("Forwarders sign in with the Eimsky mobile app.")
+		show("Forwarders sign in with their phone number: use “Forwarder sign in” below, or the Eimsky mobile app.")
 		return
 	}
 	tok, err := s.app.CreateSession(r.Context(), u, "web", r.UserAgent())

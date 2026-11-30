@@ -1,0 +1,40 @@
+{{define "heading"}}Award · {{.D.Tender.Ref}}{{end}}
+{{define "content"}}{{$d := .D}}{{$t := $d.Tender}}
+<div class="page-head">
+  <div><h1>You won {{$t.Ref}}</h1><div class="sub">{{$t.Sailing.Lane.Short}} · 1 × {{$t.Container.BoxCode}} · {{n1 $t.CBM}} CBM · {{$t.Lots}} lots{{with $t.MyBid}} · USD {{moneyShort .AmountCents}}{{end}}</div></div>
+  <a class="btn" href="/b/tenders?tab=awarded">All awards</a>
+</div>
+<div class="grid cols-main">
+  <section class="card flush">
+    <div class="card-head pad"><h2>Shippers in this container</h2><span class="muted small">Contacts and documents for customs and stuffing</span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Shipper</th><th>Contact</th><th class="right">CBM · kg</th><th>Documents</th></tr></thead>
+      <tbody>
+      {{range $d.Shippers}}
+      <tr>
+        <td><b>{{.Booking.CompanyName}}</b><div class="faint small mono">{{.Booking.Ref}} · {{.Booking.Category.Label}}</div></td>
+        <td class="small">{{.ContactName}}<div><a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a></div>{{with .ContactPhone}}<div class="muted">{{.}}</div>{{end}}</td>
+        <td class="right num">{{n2 .Booking.CBM}}<div class="muted small">{{thousands .Booking.Kg}} kg</div></td>
+        <td class="small">{{range .Docs}}<div><a href="/docs/{{.ID}}" target="_blank" rel="noopener">{{docLabel .Kind}}</a></div>{{else}}<span class="muted">None uploaded</span>{{end}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table></div>
+  </section>
+  <aside class="stack">
+    <section class="card">
+      <h3 style="margin-bottom:10px">Your documents</h3>
+      {{template "doc-row" (dict "Label" "Booking confirmation" "Doc" $d.Confirmation "Help" "Upload as soon as space is booked with the line.")}}
+      <form method="post" action="/b/tenders/{{$t.ID}}/documents" enctype="multipart/form-data" class="upload btn sm {{if not $d.Confirmation}}primary{{end}}" style="margin:4px 0 12px">{{template "csrf" $.CSRF}}<input type="hidden" name="kind" value="booking_confirmation">{{template "icon-upload"}} {{if $d.Confirmation}}Replace{{else}}Upload{{end}} booking confirmation<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" data-autosubmit aria-label="Upload booking confirmation"></form>
+      {{template "doc-row" (dict "Label" "B/L copy" "Doc" $d.BLCopy "Help" "Within 24 hours of sailing.")}}
+      <form method="post" action="/b/tenders/{{$t.ID}}/documents" enctype="multipart/form-data" class="upload btn sm {{if and $d.Confirmation (not $d.BLCopy)}}primary{{end}}" style="margin-top:4px">{{template "csrf" $.CSRF}}<input type="hidden" name="kind" value="bl_copy">{{template "icon-upload"}} {{if $d.BLCopy}}Replace{{else}}Upload{{end}} B/L copy<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" data-autosubmit aria-label="Upload B/L copy"></form>
+    </section>
+    <section class="card">
+      <h3 style="margin-bottom:8px">Sailing</h3>
+      {{with $t.Vessel}}<div class="kv"><span>Vessel</span><span>{{.Label}}</span></div><div class="kv"><span>ETD</span><span>{{dt .ETD}}</span></div>{{end}}
+      <div class="kv"><span>CFS cut-off</span><span>{{dt $t.Sailing.CFSCutoff}}</span></div>
+      {{with $d.OriginCFS}}<div class="kv"><span>Origin CFS</span><span>{{.}}</span></div>{{end}}
+    </section>
+  </aside>
+</div>
+{{end}}

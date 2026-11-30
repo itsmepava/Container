@@ -170,6 +170,7 @@ var funcs = template.FuncMap{
 	"inclusions":    func() []domain.Inclusion { return domain.Inclusions },
 	"moveReasons":   func() []string { return app.MoveReasons },
 	"docLabel":      app.DocKindLabel,
+	"docHelp":       app.DocKindHelp,
 	"upper":         strings.ToUpper,
 	"lower":         strings.ToLower,
 	"title": func(s string) string {

@@ -1,0 +1,37 @@
+{{define "heading"}}Tenders{{end}}
+{{define "content"}}{{$d := .D}}
+<div class="page-head">
+  <div><h1>Container tenders</h1><div class="sub">Sealed bids for full containers on your lanes. Shipper names are shared only with the winner after award.</div></div>
+</div>
+<div class="tabs">
+  <a href="/b/tenders" class="{{if eq $d.Tab "open"}}on{{end}}">Open <span class="count-chip">{{index $d.Counts "open"}}</span></a>
+  <a href="/b/tenders?tab=mine" class="{{if eq $d.Tab "mine"}}on{{end}}">My bids <span class="count-chip">{{index $d.Counts "mine"}}</span></a>
+  <a href="/b/tenders?tab=awarded" class="{{if eq $d.Tab "awarded"}}on{{end}}">Awarded to you <span class="count-chip">{{index $d.Counts "awarded"}}</span></a>
+</div>
+{{if $d.Tenders}}
+<div class="tender-grid">
+  {{range $d.Tenders}}{{$open := .AcceptingBids $.Now}}
+  <a class="card tender-card" href="/b/tenders/{{.ID}}{{if eq .Result "won"}}/award{{end}}">
+    <div class="row between" style="flex-wrap:nowrap;align-items:flex-start">
+      <div><h3>{{.Sailing.Lane.Short}}</h3><div class="muted small mono">{{.Ref}} · {{.Sailing.Label}}{{with .Vessel}} · ETD {{day .ETD}}{{end}}</div></div>
+      {{if eq .Result "won"}}<span class="pill green">Won</span>{{else if eq .Result "lost"}}<span class="pill plain">Not won</span>{{else if $open}}{{if .MyBid}}<span class="pill blue">Bid placed</span>{{else}}<span class="pill amber">New</span>{{end}}{{else}}<span class="pill plain">{{.StatusLabel}}</span>{{end}}
+    </div>
+    <div class="tender-facts">
+      <div><b>1 × {{.Container.BoxCode}}</b><span>container</span></div>
+      <div><b>{{n1 .CBM}}</b><span>CBM</span></div>
+      <div><b>{{printf "%.1f" (div .Kg 1000)}} t</b><span>weight</span></div>
+      <div><b>{{.Lots}}</b><span>lots</span></div>
+    </div>
+    <div class="row between small">
+      <span class="muted">{{.CategoryLabel}}</span>
+      {{if $open}}<span class="amber">Closes in <span data-countdown="{{iso .ClosesAt}}">{{until .ClosesAt}}</span></span>{{else if .MyBid}}<span class="muted">Your bid USD {{moneyShort .MyBid.AmountCents}}</span>{{end}}
+    </div>
+  </a>
+  {{end}}
+</div>
+{{else}}
+<div class="card">{{if eq $d.Tab "open"}}{{template "empty" (dict "Title" "No open tenders right now" "Body" "When a container on one of your lanes is ready, it appears here and you get an email and a push notification in the app." "Href" "/b/profile" "Action" "Check your lanes")}}
+{{else if eq $d.Tab "mine"}}{{template "empty" (dict "Title" "No bids yet" "Body" "Bids you place appear here, with the result once bidding closes.")}}
+{{else}}{{template "empty" (dict "Title" "Nothing awarded yet" "Body" "Containers you win appear here with the shippers' contacts and documents.")}}{{end}}</div>
+{{end}}
+{{end}}

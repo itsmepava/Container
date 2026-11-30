@@ -555,3 +555,24 @@ dialog.wide{max-width:620px}
 .how li{margin-bottom:6px}
 .inv-list a{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);color:inherit;font-size:13.5px}
 .inv-list a:hover{text-decoration:none;background:var(--hover)}
+
+/* ---------- Bidder portal ---------- */
+.count-chip{display:inline-block;min-width:18px;padding:0 6px;margin-left:4px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);font-size:11px;text-align:center}
+.tender-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.tender-card{display:flex;flex-direction:column;gap:12px;color:inherit}
+.tender-card:hover{text-decoration:none;border-color:var(--line-strong);box-shadow:var(--shadow-lg)}
+.tender-card h3{font-size:16px}
+.tender-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tender-facts>div{display:flex;flex-direction:column}
+.tender-facts b{font:700 16px/1.2 var(--display);color:var(--ink)}
+.tender-facts span{font-size:12px;color:var(--muted)}
+.tender-facts.big b{font-size:20px}
+.tender-facts.big{margin-bottom:10px}
+
+/* Lot actions */
+.bx-lot{cursor:pointer}
+.lot-row{cursor:pointer}
+.lot-dlg{max-width:460px}
+.lot-acts{display:grid;gap:6px}
+.lot-acts form{margin:0}
+.lot-acts .btn{justify-content:flex-start;height:38px}

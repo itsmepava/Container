@@ -22,7 +22,7 @@
       { title: "Welcome to Eimsky", body: "Eimsky pools your LCL raw-material imports with other factories into full containers. You pay your share of one box, and never more than the estimate you see when you book." },
       { at: "nav:/f/home", title: "Your home page", body: "What needs doing (documents, holds to confirm, move requests) and how each shipment is going." },
       { at: "nav:/f/book", title: "1 · Book space", body: "Pick the lane and sailing week, then add your cargo: HS code, number of cartons or rolls, size in centimetres and kg each. You see the space left and your capped cost as you type." },
-      { at: "nav:/f/bookings", title: "2 · Upload documents and follow progress", body: "Each booking shows what to upload (commercial invoice, any licence) and a tracker: booked, FCL finalized, bids closed, awarded, invoiced. You get emails at each step." },
+      { at: "nav:/f/bookings", title: "2 · Upload documents and follow progress", body: "Each booking shows any documents needed (an import licence for some cargo; a commercial invoice is optional) and a tracker: booked, FCL finalized, bids closed, awarded, invoiced. You get emails at each step." },
       { at: "nav:/f/invoices", title: "3 · Invoices", body: "Once a forwarder wins your box and your documents are complete, your invoice appears here as a PDF." },
       factoryAdmin ? { at: "nav:/f/team", title: "Your team", body: "Invite colleagues so they can book and upload documents for your factory." } : null,
       { at: "help", title: "Help is always here", body: "Click this button on any page for a quick tour of that page." }
@@ -37,6 +37,12 @@
       isAdmin ? { at: "nav:/admin/companies", title: "Admin · Companies and users", body: "Approve new factories and forwarders, and invite Eimsky staff." } : null,
       isAdmin ? { at: "nav:/admin/settings", title: "Admin · Settings", body: "The fee per W/M, stowage, hold time, thresholds, HS code checks and document retention." } : null,
       { at: "help", title: "Help is always here", body: "Click this button on any page for a quick tour of that page." }
+    ],
+    bidder: [
+      { title: "Welcome to the Eimsky bidder portal", body: "Eimsky fills full containers with many factories' cargo. You bid to carry the whole box, and the same account works in the Eimsky mobile app." },
+      { at: "nav:/b/tenders", title: "Tenders", body: "Open tenders on your lanes, your bids and the containers you've won. Each bid is sealed: nobody sees anyone else's price." },
+      { at: "nav:/b/profile", title: "Company profile", body: "Your details, the lanes you serve and your registration documents. New forwarders send their registration to Eimsky from here." },
+      { at: "help", title: "Help is always here", body: "Click this button for a quick tour of the page you're on." }
     ],
     viewer: [
       { title: "Welcome to Eimsky insights", body: "Anonymised figures for the apparel sector: volumes pooled, container fill, all-in cost and cargo mix, by lane and HS code." },
@@ -72,6 +78,10 @@
       { at: "plan-finalize", title: "Finalize", body: "Choose the vessel and clear the checklist. Finalizing locks the bookings and sends a sealed tender to forwarders on this lane." },
       { at: "plan-settings", title: "Lane settings", body: "The container types you can book on this lane, their grade and all-in cost, the selling price and handling per W/M." }
     ],
+    "bidder/tender": [
+      { at: "bid-facts", title: "The container", body: "Size, volume, weight, cargo mix, the requested vessel and when bidding closes." },
+      { at: "bid-form", title: "Your sealed bid", body: "One all-in price for the whole container, the vessel, and what your price includes. You can change it until bidding closes." }
+    ],
     "ops/tender": [
       { at: "t-bids", title: "Sealed bids", body: "Bids are ranked. Compliant means all four cost items are included and the requested vessel is used." },
       { at: "t-award", title: "Award", body: "The lowest compliant bid is the automatic pick. Choosing another needs a reason and is blocked if any shipper would pay more than their cap." },
@@ -79,7 +89,7 @@
     ]
   };
 
-  var group = area === "ops" ? "ops" : area === "viewer" ? "viewer" : "factory";
+  var group = area === "ops" ? "ops" : area === "viewer" ? "viewer" : area === "bidder" ? "bidder" : "factory";
 
   // ---------- Engine ----------
   var ui, step, steps, key, onEnd;

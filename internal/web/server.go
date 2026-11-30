@@ -106,6 +106,7 @@ func (s *Server) Handler() http.Handler {
 	r.Group(func(r chi.Router) {
 		r.Use(s.loadSession, s.csrf)
 		s.authRoutes(r)
+		s.bidderAuthRoutes(r)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireUser)
@@ -122,6 +123,10 @@ func (s *Server) Handler() http.Handler {
 			r.Route("/admin", func(r chi.Router) {
 				r.Use(s.requireRole(func(u *app.User) bool { return u.IsStaff() }))
 				s.adminRoutes(r)
+			})
+			r.Route("/b", func(r chi.Router) {
+				r.Use(s.requireRole(func(u *app.User) bool { return u.IsForwarder() }))
+				s.bidderRoutes(r)
 			})
 			r.With(s.requireRole(func(u *app.User) bool { return u.IsViewer() || u.IsStaff() })).Get("/insights", s.insights)
 			if s.app.Cfg.DevMode {
@@ -359,6 +364,8 @@ func (s *Server) page(r *http.Request, title string, d any) *Page {
 			p.Area, p.Eyebrow = "factory", "Eimsky · Shipper portal"
 		case sess.User.IsViewer():
 			p.Area, p.Eyebrow = "viewer", "Eimsky · Industry insights"
+		case sess.User.IsForwarder():
+			p.Area, p.Eyebrow = "bidder", "Eimsky · Bidder portal"
 		}
 	}
 	return p

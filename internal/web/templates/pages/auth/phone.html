@@ -1,0 +1,30 @@
+{{define "content"}}{{$d := .D}}
+<div class="eyebrow">Bidder portal</div>
+<h1 style="margin:6px 0 8px;font-size:26px">Forwarder sign in</h1>
+<p class="muted" style="margin:0 0 20px">Bid on full containers from your desk. The same account works in the Eimsky mobile app.</p>
+{{if eq $d.Step "code"}}
+<form method="post" action="/b/verify" novalidate>
+  <input type="hidden" name="phone" value="{{$d.Phone}}">
+  <div class="field"><label for="code">6-digit code sent to {{$d.Phone}}</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus></div>
+  {{if $d.DevCode}}<div class="alert info" style="margin-bottom:12px">Demo mode: your code is <b class="mono">{{$d.DevCode}}</b></div>{{end}}
+  <button class="btn primary block lg" type="submit">Sign in</button>
+</form>
+<p class="muted small" style="margin-top:14px"><a href="/b/login">Use another number</a></p>
+{{else}}
+<form method="post" action="/b/login" novalidate>
+  <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" value="{{$d.Phone}}" placeholder="077 123 4567" autocomplete="tel" required autofocus>
+    <div class="help">We text you a one-time code. New forwarders can register after signing in.</div></div>
+  <button class="btn primary block lg" type="submit">Send code</button>
+</form>
+{{if .Dev}}
+<div class="demo">
+  <div class="eyebrow muted" style="margin-bottom:6px">Demo forwarders</div>
+  <div class="row" style="gap:4px 14px">
+    <button type="button" data-fill-phone="0770000001">Blue Harbour · 0770000001</button>
+    <button type="button" data-fill-phone="0770000002">Serendib · 0770000002</button>
+  </div>
+</div>
+{{end}}
+{{end}}
+<p class="muted small" style="margin-top:18px"><a href="/login">Eimsky staff or factory? Sign in with email</a></p>
+{{end}}

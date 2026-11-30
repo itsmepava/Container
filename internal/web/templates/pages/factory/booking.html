@@ -101,7 +101,7 @@
 
   <div class="stack">
     <section class="card" id="documents" data-tour="bk-docs">
-      <div class="card-head" style="margin-bottom:4px"><h3>Required documents</h3><span class="muted small">Due before cut-off, {{dt $b.Sailing.CFSCutoff}}</span></div>
+      <div class="card-head" style="margin-bottom:4px"><h3>Documents</h3><span class="muted small">Required ones are due before the cut-off, {{dt $b.Sailing.CFSCutoff}}</span></div>
       {{range $d.Docs}}
       <div class="doc">
         <span class="ic {{if .Doc}}ok{{end}}">{{if .Doc}}{{template "icon-check"}}{{else}}{{template "icon-file"}}{{end}}</span>

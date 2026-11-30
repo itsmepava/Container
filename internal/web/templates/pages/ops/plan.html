@@ -338,4 +338,37 @@
   </div>
   <div class="d-foot"><button type="button" class="btn" data-close>Close</button></div>
 </dialog>
+
+{{/* ---------- Lot actions: click a lot in a drawing or the list ---------- */}}
+<dialog id="lot-dlg" class="lot-dlg"><div class="lot-dlg-in"></div></dialog>
+{{range $p.All}}{{$l := .}}
+<template id="lot-tpl-{{.Booking.ID}}">
+  <div class="d-head">
+    <div class="row" style="gap:8px;flex-wrap:nowrap"><span class="lot-dot" style="background:{{.Hue}};margin:0"></span><h2>{{.Booking.CompanyName}}</h2></div>
+    <p class="muted small" style="margin:4px 0 0"><span class="mono">{{.Booking.Ref}}</span> · {{n2 .Booking.CBM}} CBM · {{thousands .Booking.Kg}} kg · {{n1 .Booking.WM}} W/M · {{.Booking.Category.Label}}</p>
+  </div>
+  <div class="d-body">
+    <div class="kv"><span>Now in</span><span>{{if eq .Booking.Mode "coload"}}Co-load partner{{else}}{{$in := ""}}{{range $p.Boxes}}{{if eq .Container.ID $l.Booking.ContainerID}}{{$in = printf "Container %d · %s grade %s" .Container.Seq .Container.BoxCode .Container.Grade}}{{end}}{{end}}{{if $in}}{{$in}}{{else}}<span class="red">Not in a container</span>{{end}}{{end}}</span></div>
+    {{if .Reason}}<div class="kv"><span>Why</span><span class="red">{{.Reason}}</span></div>{{else if .OutOfBest}}<div class="kv"><span>Best box</span><span class="amber">Won't fit: {{.OutOfBest}}</span></div>{{end}}
+    <div class="kv"><span>Documents</span><span>{{if .MissingDocs}}<span class="amber">{{join .MissingDocs ", "}} missing</span>{{else}}Complete{{end}}</span></div>
+    {{with .PendingMove}}<div class="alert warn" style="margin-top:10px">Waiting for the shipper to answer a request to move to {{.TargetLabel}}.</div>{{end}}
+    {{if and (not $d.Locked) (eq .Booking.Mode "pool")}}
+    <h3 style="margin:16px 0 8px">Move this lot</h3>
+    <div class="lot-acts">
+      {{range $p.Boxes}}{{if ne .Container.ID $l.Booking.ContainerID}}
+      <form method="post" action="/ops/bookings/{{$l.Booking.ID}}/place" data-keep-scroll>{{template "csrf" $.CSRF}}<input type="hidden" name="container" value="{{.Container.ID}}"><button class="btn block">Put in Container {{.Container.Seq}} · {{.Container.BoxCode}} <span class="muted small">({{n1 .Box.FreeCBM}} CBM free)</span></button></form>
+      {{end}}{{end}}
+      {{if .Booking.ContainerID}}<form method="post" action="/ops/bookings/{{.Booking.ID}}/place" data-keep-scroll>{{template "csrf" $.CSRF}}<input type="hidden" name="container" value="0"><button class="btn block">Take out of the container</button></form>{{end}}
+      {{if and $p.NextSailing (not .PendingMove)}}<form method="post" action="/ops/bookings/{{.Booking.ID}}/roll" data-keep-scroll>{{template "csrf" $.CSRF}}<button class="btn block">Roll to {{$p.NextSailing.Label}} <span class="muted small">(asks the shipper)</span></button></form>{{end}}
+      {{if not .PendingMove}}<form method="post" action="/ops/bookings/{{.Booking.ID}}/move" data-confirm="Send {{.Booking.CompanyName}}'s lot to the co-load partner? The shipper is asked first; their cost cap stays." data-keep-scroll>{{template "csrf" $.CSRF}}<input type="hidden" name="target" value="coload"><input type="hidden" name="reason" value="Week's container is full"><input type="hidden" name="ask" value="on"><button class="btn block">Co-load this lot <span class="muted small">(USD {{n0 $p.ColoadRate}}/CBM)</span></button></form>{{end}}
+      <a class="btn block ghost" href="?lot={{.Booking.ID}}#move">More move options…</a>
+    </div>
+    {{end}}
+  </div>
+  <div class="d-foot" style="justify-content:space-between">
+    {{if and (not $d.Locked) (eq .Booking.Mode "pool")}}<form method="post" action="/ops/bookings/{{.Booking.ID}}/remove" data-confirm="Remove {{.Booking.CompanyName}}'s {{n1 .Booking.CBM}} CBM from this sailing? The booking is cancelled and the shipper told.">{{template "csrf" $.CSRF}}<button class="btn danger">Remove booking</button></form>{{else}}<span></span>{{end}}
+    <span class="row"><a class="btn" href="/ops/bookings/{{.Booking.ID}}">Open booking</a><button type="button" class="btn primary" data-close>Close</button></span>
+  </div>
+</template>
+{{end}}
 {{end}}

@@ -1,0 +1,61 @@
+{{define "heading"}}Company profile{{end}}
+{{define "content"}}{{$d := .D}}{{$r := $d.Reg}}{{$c := $d.Company}}
+<div class="page-head">
+  <div><h1>{{if $c}}{{$c.Name}}{{else}}Register as a forwarder{{end}}</h1>
+    <div class="sub">{{if eq $r.Status "approved"}}Approved · you're invited to tenders on your lanes{{else if and $r.Submitted (eq $r.Status "pending")}}Sent to Eimsky · we check new forwarders within one working day{{else}}Complete these steps, then send your registration to Eimsky{{end}}</div></div>
+  {{if eq $r.Status "approved"}}<a class="btn primary" href="/b/tenders">Go to tenders</a>{{end}}
+</div>
+{{if and (ne $r.Status "approved") $r.StatusNote}}<div class="alert warn" style="margin-bottom:16px"><div><b>Eimsky asked for changes:</b> {{$r.StatusNote}}</div></div>{{end}}
+
+<div class="grid cols-main">
+  <div class="stack">
+    <section class="card">
+      <h2 style="margin-bottom:12px">1 · Company details</h2>
+      <form method="post" action="/b/profile">{{template "csrf" $.CSRF}}
+        <div class="grid cols-2" style="gap:10px">
+          <div class="field"><label for="co">Company name</label><input id="co" name="company" value="{{with $c}}{{.Name}}{{end}}" required></div>
+          <div class="field"><label for="reg">Business registration no.</label><input id="reg" name="reg" value="{{with $c}}{{.RegNumber}}{{end}}" required></div>
+          <div class="field"><label for="nm">Your name</label><input id="nm" name="name" value="{{.User.Name}}" required></div>
+          <div class="field"><label for="em">Email for tenders and awards</label><input id="em" name="email" type="email" value="{{with $c}}{{.Email}}{{else}}{{.User.Email}}{{end}}" required></div>
+        </div>
+        <button class="btn">Save details</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2 style="margin-bottom:6px">2 · Lanes you serve</h2>
+      <p class="muted small">You're invited to tenders on these lanes.</p>
+      <form method="post" action="/b/lanes">{{template "csrf" $.CSRF}}
+        <div class="grid cols-2" style="gap:6px 14px;margin-bottom:12px">{{range $d.Lanes}}<label class="check"><input type="checkbox" name="lane" value="{{.ID}}" {{if index $d.LaneOn .ID}}checked{{end}} {{if not $c}}disabled{{end}}> <span>{{.Short}}</span></label>{{end}}</div>
+        <button class="btn" {{if not $c}}disabled title="Save your company details first"{{end}}>Save lanes</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2 style="margin-bottom:6px">3 · Documents</h2>
+      {{range $d.DocKinds}}{{$doc := index $d.Docs .}}
+      <div class="row between" style="padding:8px 0;border-top:1px solid var(--line)">
+        <div>{{template "doc-row" (dict "Label" (docLabel .) "Doc" $doc "Help" (docHelp .))}}</div>
+        <form method="post" action="/b/documents" enctype="multipart/form-data" class="upload btn sm {{if and (not $doc) (ne . "origin_agent")}}primary{{end}}">{{template "csrf" $.CSRF}}<input type="hidden" name="kind" value="{{.}}">{{template "icon-upload"}} {{if $doc}}Replace{{else}}Upload{{end}}<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" data-autosubmit aria-label="Upload {{docLabel .}}" {{if not $c}}disabled{{end}}></form>
+      </div>
+      {{end}}
+    </section>
+  </div>
+  <aside class="stack">
+    <section class="card {{if eq $r.Status "approved"}}good{{end}}">
+      <h3 style="margin-bottom:8px">Registration</h3>
+      <ul class="checks">
+        <li class="{{if not $r.HasCompany}}no{{end}}">Company details</li>
+        <li class="{{if not $r.Lanes}}no{{end}}">At least one lane</li>
+        <li class="{{if not $r.HasBR}}no{{end}}">Business registration</li>
+        <li class="{{if not $r.HasLicence}}no{{end}}">Freight forwarder licence</li>
+        <li class="{{if not $r.HasAgent}}bad{{end}}">Origin agent (optional)</li>
+      </ul>
+      {{if eq $r.Status "approved"}}<p class="small" style="margin:10px 0 0">You're approved. Changes to lanes take effect for new tenders.</p>
+      {{else if and $r.Submitted (eq $r.Status "pending")}}<p class="small muted" style="margin:10px 0 0">Sent. We'll email you when you're approved.</p>
+      {{else}}
+      <form method="post" action="/b/submit" style="margin-top:12px">{{template "csrf" $.CSRF}}<button class="btn primary block" {{if not $r.ReadyToSubmit}}disabled{{end}}>Send to Eimsky for approval</button></form>
+      {{end}}
+    </section>
+    <section class="card"><h3 style="margin-bottom:6px">Also on your phone</h3><p class="muted small" style="margin:0">The Eimsky mobile app uses this same account and sends a push notification the moment a tender opens on your lanes.</p></section>
+  </aside>
+</div>
+{{end}}

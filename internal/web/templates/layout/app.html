@@ -16,7 +16,7 @@
 {{template "icon-sprite"}}
 <div class="shell">
   <aside class="sb" id="sidebar" aria-label="Main navigation">
-    <a class="sb-logo" href="/">{{template "logo"}}<span class="tag">{{if eq .Area "ops"}}Ops{{else if eq .Area "viewer"}}Insights{{else}}Pool{{end}}</span></a>
+    <a class="sb-logo" href="/">{{template "logo"}}<span class="tag">{{if eq .Area "ops"}}Ops{{else if eq .Area "viewer"}}Insights{{else if eq .Area "bidder"}}Bids{{else}}Pool{{end}}</span></a>
     {{template "nav" .}}
     <div class="sb-foot">
       <a class="sb-co" href="/account">
@@ -77,6 +77,17 @@
 {{define "navlink"}}<a class="nav {{if .On}}on{{end}}" href="{{.Href}}" data-tour="nav:{{.Href}}"><svg class="i"><use href="#i-{{.Icon}}"/></svg>{{.Label}}{{if .Count}}<span class="count">{{.Count}}</span>{{end}}</a>{{end}}
 
 {{define "nav"}}
+{{if eq .Area "bidder"}}
+  <div class="sb-group">
+    <div class="sb-label">Bidding</div>
+    {{template "navlink" (dict "Href" "/b/tenders" "Icon" "gavel" "Label" "Tenders" "On" (has .Path "/b/tenders"))}}
+  </div>
+  <div class="sb-group">
+    <div class="sb-label">Company</div>
+    {{template "navlink" (dict "Href" "/b/profile" "Icon" "building" "Label" "Company profile" "On" (has .Path "/b/profile"))}}
+    {{template "navlink" (dict "Href" "/account" "Icon" "settings" "Label" "Account" "On" (has .Path "/account"))}}
+  </div>
+{{end}}
 {{if eq .Area "factory"}}
   <div class="sb-group">
     <div class="sb-label">Shipping</div>

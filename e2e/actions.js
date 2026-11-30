@@ -21,7 +21,8 @@ async function session(browser, email) {
   const page = await ctx.newPage();
   page.on('dialog', d => d.accept());
   page.on('pageerror', e => problems.push(`[${current}] JS error: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) problems.push(`[${current}] console: ${m.text()}`); });
+  // htmx logs a replaced (aborted) quote request as an error while someone types; that's expected.
+  page.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text()) && !/htmx:(sendAbort|afterRequest)/.test(m.text())) problems.push(`[${current}] console: ${m.text()}`); });
   page.on('response', r => { if (r.status() >= 500) problems.push(`[${current}] HTTP ${r.status()} ${r.url()}`); });
   if (email) {
     await page.goto(BASE + '/login');
@@ -288,6 +289,23 @@ async function openDialogFor(page, action) {
       await j.context().close();
     }
 
+    step('ops: click a lot to take it out and put it back');
+    {
+      await ops.goto(BASE + plan);
+      const row = ops.locator('.lot-row[data-lot]').first();
+      await row.locator('.lot-meta').click();
+      await ops.waitForSelector('#lot-dlg[open]');
+      const out = ops.locator('#lot-dlg button:has-text("Take out of the container")');
+      if (await out.count()) {
+        await Promise.all([ops.waitForNavigation(), out.click()]);
+        await result(ops, 'Lot moved');
+        await ops.locator('.lot-row[data-lot] .lot-meta').first().click();
+        await ops.waitForSelector('#lot-dlg[open]');
+        await Promise.all([ops.waitForNavigation(), ops.locator('#lot-dlg button:has-text("Put in Container")').first().click()]);
+        await result(ops, 'Lot moved');
+      } else problems.push('[lot] no "Take out of the container" action');
+    }
+
     step('ops: lock the plan');
     await ops.goto(BASE + plan);
     const lock = form(ops, `/ops/sailings/${planSailing}/lock`);
@@ -451,6 +469,37 @@ async function openDialogFor(page, action) {
     step('viewer: insights');
     const jaaf = await session(browser, 'jaaf@eimsky.test');
     for (const w of [4, 8, 13, 26]) await jaaf.goto(`${BASE}/insights?weeks=${w}`);
+
+    step('bidder portal: phone sign-in, sealed bid, award documents');
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+      await ctx.addInitScript(() => { try { localStorage.setItem('eimsky:notour', '1'); } catch (e) {} });
+      const fw = await ctx.newPage();
+      fw.on('dialog', d => d.accept());
+      await fw.goto(BASE + '/login');
+      await Promise.all([fw.waitForNavigation(), fw.click('a[href="/b/login"]')]);
+      await fw.fill('input[name=phone]', '0770000002');
+      await Promise.all([fw.waitForNavigation(), fw.click('button[type=submit]')]);
+      const code = (await fw.locator('.alert.info b').textContent()).trim();
+      await fw.fill('input[name=code]', code);
+      await Promise.all([fw.waitForNavigation(), fw.click('button[type=submit]')]);
+      if (!fw.url().includes('/b/tenders')) problems.push('[bidder] landed on ' + fw.url());
+      const card = fw.locator('.tender-card').first();
+      if (await card.count()) {
+        await Promise.all([fw.waitForNavigation(), card.click()]);
+        const bidForm = await fw.locator('form[action$="/bid"]').getAttribute('action');
+        if (bidForm) {
+          await submit(fw, bidForm, 'Sealed bid', async f => { await f.locator('[name=amount]').fill('2345'); });
+          await submit(fw, bidForm.replace('/bid', '/withdraw'), 'Bid withdrawn');
+          await submit(fw, bidForm, 'Sealed bid', async f => { await f.locator('[name=amount]').fill('2350'); });
+        } else problems.push('[bidder] no bid form');
+      } else problems.push('[bidder] no open tender');
+      await fw.goto(BASE + '/b/tenders?tab=mine');
+      if (!(await fw.locator('.tender-card').count())) problems.push('[bidder] my bids empty');
+      await fw.goto(BASE + '/b/profile');
+      await result(fw, '');
+      await ctx.close();
+    }
 
     step('guided tour: shows once, skip is remembered');
     {

@@ -112,6 +112,13 @@
     document.querySelector('input[name="email"]').value = b.getAttribute("data-fill-email");
     document.querySelector('input[name="password"]').value = b.getAttribute("data-fill-password");
   });
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-fill-phone]");
+    if (!b) return;
+    e.preventDefault();
+    var i = document.querySelector('input[name="phone"]');
+    if (i) { i.value = b.getAttribute("data-fill-phone"); i.form.submit(); }
+  });
 
   // Dialogs: data-open="id" opens <dialog id>, data-close closes.
   document.addEventListener("click", function (e) {
@@ -338,4 +345,19 @@ document.addEventListener("click", function (e) {
 });
 document.addEventListener("keydown", function (e) {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches("tr[data-opt]")) { e.preventDefault(); e.target.click(); }
+});
+
+// Load planner: click a lot (a slice in a container drawing, or a row in the
+// bookings list) to see it and move, take out, roll, co-load or remove it.
+document.addEventListener("click", function (e) {
+  if (e.target.closest("a,button,input,select,label,form,summary")) return;
+  var el = e.target.closest(".bx-lot[data-lot], .lot-row[data-lot]");
+  if (!el) return;
+  var tpl = document.getElementById("lot-tpl-" + el.getAttribute("data-lot"));
+  var dlg = document.getElementById("lot-dlg");
+  if (!tpl || !dlg || !dlg.showModal) return;
+  var box = dlg.querySelector(".lot-dlg-in");
+  box.innerHTML = "";
+  box.appendChild(tpl.content.cloneNode(true));
+  dlg.showModal();
 });

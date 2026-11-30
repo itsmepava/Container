@@ -43,8 +43,8 @@ var docKinds = map[string]struct {
 	Label string
 	Help  string
 }{
-	"commercial_invoice":   {"booking", "Commercial invoice", "From your supplier, for customs."},
-	"packing_list":         {"booking", "Supplier packing list", "Optional in phase 1."},
+	"commercial_invoice":   {"booking", "Commercial invoice", "Optional. From your supplier; helps the forwarder with customs."},
+	"packing_list":         {"booking", "Supplier packing list", "Optional."},
 	"import_licence":       {"booking", "Import licence or permit", "Requested for this cargo category."},
 	"booking_confirmation": {"tender", "Forwarder booking confirmation", "Uploaded by the forwarder."},
 	"bl_copy":              {"tender", "Forwarder B/L copy", "Uploaded by the forwarder within 24 hours of award."},
@@ -52,6 +52,9 @@ var docKinds = map[string]struct {
 	"ff_licence":           {"company", "Freight forwarder licence", "Photo or PDF."},
 	"origin_agent":         {"company", "Origin agent in China or India", "Optional: agency agreement or letter."},
 }
+
+// DocKindHelp is the hint shown under a document type.
+func DocKindHelp(kind string) string { return docKinds[kind].Help }
 
 func DocKindLabel(kind string) string {
 	if k, ok := docKinds[kind]; ok {
@@ -118,7 +121,7 @@ func (a *App) BookingDocReqs(ctx context.Context, b *Booking) ([]DocReq, error) 
 		byKind[d.Kind] = d
 	}
 	reqs := []DocReq{
-		{Kind: "commercial_invoice", Required: true},
+		{Kind: "commercial_invoice", Required: false},
 		{Kind: "packing_list", Required: false},
 	}
 	if licenceNeeded(st, b.Category) || byKind["import_licence"] != nil {
@@ -181,9 +184,6 @@ func (a *App) MissingDocs(ctx context.Context, bs []*Booking) (map[int64][]strin
 	}
 	rows.Close()
 	for _, b := range bs {
-		if !have[b.ID]["commercial_invoice"] {
-			out[b.ID] = append(out[b.ID], "Invoice")
-		}
 		if licenceNeeded(st, b.Category) && !have[b.ID]["import_licence"] {
 			out[b.ID] = append(out[b.ID], "Licence")
 		}

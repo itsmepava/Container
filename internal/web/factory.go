@@ -386,7 +386,7 @@ func (s *Server) bookingConfirm(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "")
 		return
 	}
-	msg := fmt.Sprintf("Booked %s CBM. Upload your commercial invoice before the CFS cut-off.", strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", b.CBM), "0"), "."))
+	msg := fmt.Sprintf("Booked %s CBM. Upload any required documents before the CFS cut-off.", strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.2f", b.CBM), "0"), "."))
 	if b.ContainerID == 0 {
 		msg = "Booked. Your cargo doesn't fit this week's container yet, so Eimsky ops will offer the next sailing or co-loading. Your cost cap stays the same."
 	}

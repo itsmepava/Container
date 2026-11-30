@@ -1,0 +1,59 @@
+{{define "heading"}}{{.D.T.Ref}}{{end}}
+{{define "content"}}{{$t := .D.T}}{{$open := .D.Open}}{{$b := $t.MyBid}}
+<div class="page-head">
+  <div><h1>{{$t.Sailing.Lane.Short}} · 1 × {{$t.Container.BoxCode}}</h1>
+    <div class="sub mono">{{$t.Ref}} · {{$t.Sailing.Label}} · {{$t.StatusLabel}}</div></div>
+  <a class="btn" href="/b/tenders">Back to tenders</a>
+</div>
+<div class="grid cols-main">
+  <div class="stack">
+    <section class="card" data-tour="bid-facts">
+      <h2 style="margin-bottom:12px">The container</h2>
+      <div class="tender-facts big">
+        <div><b>1 × {{$t.Container.BoxCode}}</b><span>{{$t.Container.Spec.Name}}</span></div>
+        <div><b>{{n1 $t.CBM}}</b><span>CBM</span></div>
+        <div><b>{{printf "%.1f" (div $t.Kg 1000)}} t</b><span>gross weight</span></div>
+        <div><b>{{$t.Lots}}</b><span>shippers' lots</span></div>
+      </div>
+      <div class="kv"><span>Cargo</span><span>{{$t.CategoryLabel}}, non-DG</span></div>
+      {{with $t.Vessel}}<div class="kv"><span>Requested vessel</span><span>{{.Label}} · ETD {{day .ETD}} · ETA {{day .ETA}}</span></div>{{end}}
+      {{with $t.Sailing.Lane.OriginCFS}}<div class="kv"><span>Origin CFS</span><span>{{.}}</span></div>{{end}}
+      <div class="kv"><span>CFS cut-off</span><span>{{dt $t.Sailing.CFSCutoff}}</span></div>
+      <div class="kv"><span>Bidding closes</span><span class="{{if $open}}amber{{end}}">{{dt $t.ClosesAt}}{{if $open}} · in <span data-countdown="{{iso $t.ClosesAt}}">{{until $t.ClosesAt}}</span>{{end}}</span></div>
+    </section>
+    <section class="card">
+      <h3 style="margin-bottom:6px">How it's decided</h3>
+      <p class="muted small" style="margin:0">Bids are sealed: nobody sees other bids. The lowest bid that includes all four cost items and uses the requested vessel wins automatically. Eimsky can choose another bid only with a written, logged reason.</p>
+    </section>
+  </div>
+
+  <aside class="stack">
+    {{if eq $t.Result "won"}}
+    <section class="card good"><div class="eyebrow green">You won this container</div><h2 style="margin:6px 0 10px">USD {{moneyShort $b.AmountCents}}</h2><a class="btn primary block" href="/b/tenders/{{$t.ID}}/award">Shippers and documents</a></section>
+    {{else if eq $t.Result "lost"}}
+    <section class="card"><div class="eyebrow">Not won</div><p class="muted" style="margin:6px 0 0">Another forwarder won this container. Your bid was USD {{moneyShort $b.AmountCents}}.</p></section>
+    {{else if $open}}
+    <section class="card accent" data-tour="bid-form">
+      <div class="card-band eyebrow">{{if $b}}Your sealed bid · update until bidding closes{{else}}Place a sealed bid{{end}}</div>
+      <form method="post" action="/b/tenders/{{$t.ID}}/bid">{{template "csrf" $.CSRF}}
+        <div class="field"><label for="amount">All-in price for the container (USD)</label><input id="amount" name="amount" type="number" min="1" step="1" value="{{with $b}}{{printf "%.0f" (cents2f .AmountCents)}}{{end}}" required></div>
+        <div class="field"><label>Vessel</label>
+          <div class="stack-sm">{{range $t.Vessels}}
+            <label class="radio-card {{if $b}}{{if eq .ID $b.VesselID}}on{{end}}{{else if eq .ID $t.VesselID}}on{{end}}"><input type="radio" name="vessel" value="{{.ID}}" {{if $b}}{{if eq .ID $b.VesselID}}checked{{end}}{{else if eq .ID $t.VesselID}}checked{{end}}>
+              <span><b>{{.Label}}</b>{{if eq .ID $t.VesselID}} <span class="pill green plain">Requested</span>{{end}}<span class="muted small" style="display:block">ETD {{day .ETD}} · {{.TransitDays}} days{{if .Via}} via {{.Via}}{{end}}</span></span></label>
+          {{end}}</div></div>
+        <div class="field"><label>Your price includes</label>
+          {{range inclusions}}<label class="check" style="margin-bottom:6px"><input type="checkbox" name="inc_{{.}}" {{if $b}}{{if index $b.Includes .}}checked{{end}}{{else}}checked{{end}}> <span>{{.Label}}</span></label>{{end}}
+          <div class="help">Bids missing any of these can't win automatically.</div></div>
+        <div class="field"><label for="note">Note to Eimsky <span class="faint">(optional)</span></label><textarea id="note" name="note" rows="2">{{with $b}}{{.Note}}{{end}}</textarea></div>
+        <button class="btn primary block lg">{{if $b}}Update my bid{{else}}Place sealed bid{{end}}</button>
+      </form>
+      {{if $b}}<form method="post" action="/b/tenders/{{$t.ID}}/withdraw" data-confirm="Withdraw your bid on {{$t.Ref}}?" style="margin-top:8px">{{template "csrf" $.CSRF}}<button class="btn ghost block danger-text">Withdraw bid</button></form>
+      <p class="muted small" style="margin:8px 0 0">Last saved {{ago $b.UpdatedAt}}.</p>{{end}}
+    </section>
+    {{else}}
+    <section class="card"><div class="eyebrow">Bidding closed</div><p class="muted" style="margin:6px 0 0">{{if $b}}Your bid of USD {{moneyShort $b.AmountCents}} is with Eimsky. You'll hear the result by email and in the app.{{else}}You didn't bid on this container.{{end}}</p></section>
+    {{end}}
+  </aside>
+</div>
+{{end}}

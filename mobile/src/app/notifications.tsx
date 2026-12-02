@@ -33,7 +33,7 @@ export default function Notifications() {
       renderItem={({ item }) => (
         <Pressable onPress={async () => { if (!item.read) { await api.markRead(item.id); void load(); } }}
           style={{ backgroundColor: item.read ? t.card : t.primarySoft, borderRadius: 12, borderWidth: 1, borderColor: t.line, padding: 14, flexDirection: 'row', gap: 10 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, backgroundColor: item.read ? 'transparent' : t.primary }} />
+          <View style={{ width: 8, height: 8, borderRadius: 4, marginTop: 7, backgroundColor: item.read ? 'transparent' : t.accent }} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: item.read ? '500' : '700', color: t.ink, fontSize: 15 }}>{item.title}</Text>
             {item.body ? <Text style={{ color: t.muted, marginTop: 2 }}>{item.body}</Text> : null}

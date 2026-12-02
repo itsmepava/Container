@@ -140,7 +140,7 @@ export default function TenderScreen() {
                 placeholderTextColor={t.faint}
                 accessibilityLabel="All-in price per container in US dollars"
                 testID="amount"
-                style={{ fontSize: 34, fontWeight: '800', color: t.ink, borderBottomWidth: 2, borderColor: t.primary, paddingVertical: 6 }}
+                style={{ fontSize: 34, fontWeight: '800', color: t.ink, borderBottomWidth: 2, borderColor: t.accent, paddingVertical: 6 }}
               />
               {amount && isNaN(value) ? <Text style={{ color: t.red }}>Enter a number, like 2350 or 2,350.50</Text> : null}
             </Card>

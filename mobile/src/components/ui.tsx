@@ -34,13 +34,13 @@ export function Screen({ children, scroll = true, refresh, edges, ...rest }: { c
 export function Card({ children, style, tone }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; tone?: 'accent' | 'good' | 'warn' | 'bad' }) {
   const t = useTheme();
   const bg = tone === 'good' ? t.greenSoft : tone === 'warn' ? t.amberSoft : tone === 'bad' ? t.redSoft : t.card;
-  const border = tone === 'accent' ? t.primary : t.line;
+  const border = tone === 'accent' ? t.accent : t.line;
   return <View style={[{ backgroundColor: bg, borderColor: border, borderWidth: tone === 'accent' ? 1.5 : 1, borderRadius: 14, padding: 16 }, style]}>{children}</View>;
 }
 
 export function Eyebrow({ children, color }: { children: React.ReactNode; color?: string }) {
   const t = useTheme();
-  return <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.9, textTransform: 'uppercase', color: color ?? t.primary, fontFamily: 'Courier' }}>{children}</Text>;
+  return <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.9, textTransform: 'uppercase', color: color ?? t.accent, fontFamily: 'Courier' }}>{children}</Text>;
 }
 
 export function H1({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
@@ -67,7 +67,7 @@ export function Button({ title, onPress, kind = 'primary', loading, disabled, st
   const t = useTheme();
   const off = disabled || loading;
   const bg = kind === 'primary' ? t.primary : kind === 'ghost' ? 'transparent' : t.card;
-  const fg = kind === 'primary' ? t.onPrimary : kind === 'danger' ? t.red : t.primary;
+  const fg = kind === 'primary' ? t.onPrimary : kind === 'danger' ? t.red : kind === 'ghost' ? t.accent : t.ink;
   return (
     <Pressable
       testID={testID}
@@ -149,7 +149,7 @@ export function Loading() {
   const t = useTheme();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.bg }}>
-      <ActivityIndicator color={t.primary} />
+      <ActivityIndicator color={t.accent} />
     </View>
   );
 }
@@ -158,8 +158,8 @@ export function Check({ label, checked, onToggle, sub }: { label: string; checke
   const t = useTheme();
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={onToggle} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
-      <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: checked ? t.primary : t.inputLine, backgroundColor: checked ? t.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-        {checked ? <Text style={{ color: t.onPrimary, fontWeight: '900', fontSize: 14 }}>✓</Text> : null}
+      <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: checked ? t.accent : t.inputLine, backgroundColor: checked ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+        {checked ? <Text style={{ color: t.dark ? '#1B1A1A' : '#FFFFFF', fontWeight: '900', fontSize: 14 }}>✓</Text> : null}
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontSize: 15, color: t.ink }}>{label}</Text>
@@ -173,9 +173,9 @@ export function Radio({ label, sub, selected, onPress, badge }: { label: string;
   const t = useTheme();
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ selected }} onPress={onPress}
-      style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 12, borderWidth: selected ? 1.5 : 1, borderColor: selected ? t.primary : t.line, backgroundColor: selected ? t.primarySoft : t.card }}>
-      <View style={{ width: 20, height: 20, marginTop: 2, borderRadius: 10, borderWidth: 2, borderColor: selected ? t.primary : t.inputLine, alignItems: 'center', justifyContent: 'center' }}>
-        {selected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.primary }} /> : null}
+      style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: 12, borderWidth: selected ? 1.5 : 1, borderColor: selected ? t.accent : t.line, backgroundColor: selected ? t.primarySoft : t.card }}>
+      <View style={{ width: 20, height: 20, marginTop: 2, borderRadius: 10, borderWidth: 2, borderColor: selected ? t.accent : t.inputLine, alignItems: 'center', justifyContent: 'center' }}>
+        {selected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: t.accent }} /> : null}
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Row><Text style={{ fontSize: 15, fontWeight: '700', color: t.ink, flexShrink: 1 }}>{label}</Text>{badge ? <Pill label={badge} tone="blue" /> : null}</Row>

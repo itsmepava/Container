@@ -125,7 +125,7 @@ export default function Register() {
       <Eyebrow>Eimsky · Forwarder</Eyebrow>
       <H1>Register to bid on FCL</H1>
       <Body muted>Step {step} of 3 · {step === 1 ? 'Company details' : step === 2 ? 'Company documents' : 'Your lanes'}</Body>
-      <Row>{[1, 2, 3].map(i => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= step ? t.primary : t.line }} />)}</Row>
+      <Row>{[1, 2, 3].map(i => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= step ? t.accent : t.line }} />)}</Row>
       {me?.user.companyStatus === 'rejected' && me.registration.note ? <Banner tone="amber" text={`Eimsky asked for changes: ${me.registration.note}`} /> : null}
 
       {step === 1 && (

@@ -53,7 +53,7 @@ export function WelcomeTour({ open, onClose }: { open?: boolean; onClose?: () =>
           <Text style={{ color: t.ink2, fontSize: 15, lineHeight: 22 }}>{s.body}</Text>
           <View style={{ flexDirection: 'row', gap: 5, marginTop: 18, marginBottom: 16 }}>
             {slides.map((_, j) => (
-              <View key={j} style={{ width: j === i ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: j === i ? t.primary : t.line }} />
+              <View key={j} style={{ width: j === i ? 18 : 7, height: 7, borderRadius: 4, backgroundColor: j === i ? t.accent : t.line }} />
             ))}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

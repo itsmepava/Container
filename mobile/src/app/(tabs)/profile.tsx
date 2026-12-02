@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { Banner, Body, Button, Card, Check, Field, H2, KV, Screen } from '@/components/ui';
 import { WelcomeTour } from '@/components/WelcomeTour';
+import { ThemePicker } from '@/components/ThemeControls';
 import { api, Lane } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { registerForPush } from '@/lib/push';
@@ -69,6 +70,10 @@ export default function Profile() {
         <Button title="Turn on tender notifications" kind="secondary" loading={busy === 'push'}
           onPress={() => run('push', async () => { const why = await registerForPush(); if (why) throw new Error(why); return 'Notifications are on for this phone.'; })} />
       ) : null}
+      <Card style={{ gap: 10 }}>
+        <H2>Appearance</H2>
+        <ThemePicker />
+      </Card>
       <Button title="Show the welcome tour" kind="ghost" testID="show-tour" onPress={() => setTour(true)} style={{ marginBottom: 8 }} />
       {tour ? <WelcomeTour open onClose={() => setTour(false)} /> : null}
       <Button title="Sign out" kind="danger" onPress={signOut} />

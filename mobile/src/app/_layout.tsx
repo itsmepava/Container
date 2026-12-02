@@ -1,12 +1,11 @@
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Loading } from '@/components/ui';
 import { AuthProvider, homeFor, useAuth } from '@/lib/auth';
 import { onNotificationTap, registerForPush } from '@/lib/push';
-import { useTheme } from '@/lib/theme';
+import { ThemeProvider, useTheme } from '@/lib/theme';
 
 function Gate() {
   const { ready, signedIn, me } = useAuth();
@@ -45,7 +44,7 @@ function Gate() {
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: t.card },
-        headerTintColor: t.primary,
+        headerTintColor: t.accent,
         headerTitleStyle: { color: t.ink, fontWeight: '700' },
         contentStyle: { backgroundColor: t.bg },
         headerBackButtonDisplayMode: 'minimal',
@@ -62,14 +61,20 @@ function Gate() {
   );
 }
 
+function ThemedStatusBar() {
+  const t = useTheme();
+  return <StatusBar style={t.dark ? 'light' : 'dark'} />;
+}
+
 export default function RootLayout() {
-  const scheme = useColorScheme();
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-        <Gate />
-      </AuthProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <ThemedStatusBar />
+          <Gate />
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

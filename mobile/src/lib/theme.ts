@@ -1,4 +1,6 @@
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import { getItem, setItem } from './storage';
 
 const light = {
   bg: '#F4F5F1',
@@ -22,6 +24,8 @@ const light = {
   inputLine: '#D4D6CD',
   brand: '#62A420',
   lime: '#B0CB36',
+  accent: '#4A7D17', // active tabs, links, highlights
+  dark: false,
 };
 
 const dark: typeof light = {
@@ -46,12 +50,46 @@ const dark: typeof light = {
   inputLine: '#3A3838',
   brand: '#7DC23A',
   lime: '#C2DC4A',
+  accent: '#B0CB36',
+  dark: true,
 };
 
 export type Theme = typeof light;
 
+export type ThemePref = 'system' | 'light' | 'dark';
+const PREF_KEY = 'eimsky.theme';
+
+type Ctx = { theme: Theme; pref: ThemePref; setPref: (p: ThemePref) => void };
+const ThemeContext = createContext<Ctx | null>(null);
+
+/** Holds the light/dark choice (Auto follows the phone) and saves it on the phone. */
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const system = useColorScheme();
+  const [pref, setPrefState] = useState<ThemePref>('system');
+  useEffect(() => {
+    getItem(PREF_KEY).then(v => { if (v === 'light' || v === 'dark' || v === 'system') setPrefState(v); }).catch(() => {});
+  }, []);
+  const value = useMemo<Ctx>(() => {
+    const isDark = pref === 'dark' || (pref === 'system' && system === 'dark');
+    return {
+      theme: isDark ? dark : light,
+      pref,
+      setPref: (p: ThemePref) => { setPrefState(p); void setItem(PREF_KEY, p); },
+    };
+  }, [pref, system]);
+  return React.createElement(ThemeContext.Provider, { value }, children);
+}
+
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+  const ctx = useContext(ThemeContext);
+  const system = useColorScheme();
+  if (ctx) return ctx.theme;
+  return system === 'dark' ? dark : light; // outside the provider (tests)
+}
+
+export function useThemePref(): { pref: ThemePref; setPref: (p: ThemePref) => void } {
+  const ctx = useContext(ThemeContext);
+  return ctx ? { pref: ctx.pref, setPref: ctx.setPref } : { pref: 'system', setPref: () => {} };
 }
 
 export const mono = 'Courier';

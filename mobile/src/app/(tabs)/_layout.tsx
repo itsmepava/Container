@@ -6,6 +6,7 @@ import { useFocusEffect } from 'expo-router';
 import { api } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
 import { WelcomeTour } from '@/components/WelcomeTour';
+import { ThemeToggle } from '@/components/ThemeControls';
 
 function Bell() {
   const t = useTheme();
@@ -37,12 +38,12 @@ export default function TabsLayout() {
     <WelcomeTour />
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: t.primary,
+        tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.muted,
         tabBarStyle: { backgroundColor: t.card, borderTopColor: t.line },
         headerStyle: { backgroundColor: t.card },
         headerTitleStyle: { color: t.ink, fontWeight: '700' },
-        headerRight: () => <Bell />,
+        headerRight: () => <View style={{ flexDirection: 'row', alignItems: 'center' }}><ThemeToggle /><Bell /></View>,
       }}>
       <Tabs.Screen name="index" options={{ title: 'Tenders', headerTitle: 'Open FCL tenders', tabBarIcon: icon('cube-outline') }} />
       <Tabs.Screen name="bids" options={{ title: 'My bids', tabBarIcon: icon('pricetags-outline') }} />

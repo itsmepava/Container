@@ -53,6 +53,7 @@ export async function setServer(input: string): Promise<string> {
     throw new ApiError(0, `Can't reach an Eimsky server at ${url}. Check the address and that this phone is on the same Wi-Fi.`);
   }
   apiUrl = url;
+  demo = null;
   await setItem(SERVER_KEY, url);
   return url;
 }
@@ -205,9 +206,23 @@ export type Inclusion = { key: string; label: string };
 /** A picked file ready to upload. */
 export type PickedFile = { uri: string; name: string; mimeType: string };
 
+/** Stands in for a real file in demo mode: the server attaches a generated sample PDF. */
+export const SAMPLE_FILE: PickedFile = { uri: 'eimsky:sample', name: 'sample.pdf', mimeType: 'application/pdf' };
+
+let demo: Promise<boolean> | null = null;
+/** Whether the server runs in demo mode (sample files allowed). Asked once per server. */
+export function isDemo(): Promise<boolean> {
+  if (!demo) demo = request<{ devMode: boolean }>('GET', '/meta').then(m => !!m.devMode).catch(() => { demo = null; return false; });
+  return demo;
+}
+
 async function formWith(file: PickedFile, fields: Record<string, string> = {}): Promise<FormData> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  if (file.uri === SAMPLE_FILE.uri) {
+    form.append('sample', '1');
+    return form;
+  }
   if (Platform.OS === 'web') {
     const blob = await (await fetch(file.uri)).blob();
     form.append('file', blob, file.name);

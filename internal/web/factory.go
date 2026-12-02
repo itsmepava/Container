@@ -417,6 +417,14 @@ func (s *Server) uploadFromForm(r *http.Request, ownerKind string, ownerID int64
 	if err := r.ParseMultipartForm(12 << 20); err != nil {
 		return app.Errf("That file is too large. The limit is 10 MB.")
 	}
+	if r.FormValue("sample") == "1" {
+		data, ct, name, err := s.app.SampleDoc(r.FormValue("kind"))
+		if err != nil {
+			return err
+		}
+		_, err = s.app.UploadDoc(r.Context(), userOf(r), ownerKind, ownerID, r.FormValue("kind"), name, data, ct)
+		return err
+	}
 	file, hdr, err := r.FormFile("file")
 	if err != nil {
 		return app.Errf("Choose a file to upload.")

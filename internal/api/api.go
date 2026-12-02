@@ -430,9 +430,12 @@ func (x *API) myDocs(w http.ResponseWriter, r *http.Request) {
 }
 
 // readUpload reads a multipart "file" field.
-func readUpload(r *http.Request) ([]byte, string, string, error) {
+func (x *API) readUpload(r *http.Request) ([]byte, string, string, error) {
 	if err := r.ParseMultipartForm(12 << 20); err != nil {
 		return nil, "", "", app.Errf("That file is too large. The limit is 10 MB.")
+	}
+	if r.FormValue("sample") == "1" {
+		return x.app.SampleDoc(r.FormValue("kind"))
 	}
 	f, hdr, err := r.FormFile("file")
 	if err != nil {
@@ -455,7 +458,7 @@ func (x *API) uploadCompanyDoc(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, "Add your company details first.")
 		return
 	}
-	data, ct, name, err := readUpload(r)
+	data, ct, name, err := x.readUpload(r)
 	if err != nil {
 		x.err(w, err)
 		return
@@ -613,7 +616,7 @@ func (x *API) award(w http.ResponseWriter, r *http.Request) {
 }
 
 func (x *API) confirmation(w http.ResponseWriter, r *http.Request) {
-	data, ct, name, err := readUpload(r)
+	data, ct, name, err := x.readUpload(r)
 	if err != nil {
 		x.err(w, err)
 		return

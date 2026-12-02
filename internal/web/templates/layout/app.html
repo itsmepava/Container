@@ -12,7 +12,7 @@
 <script src="/static/js/app.js?v={{assetVersion}}" defer></script>
 <script src="/static/js/tour.js?v={{assetVersion}}" defer></script>
 </head>
-<body data-view="{{.View}}" data-role="{{.User.Role}}" data-area="{{.Area}}" data-tours-seen="{{join .User.ToursSeen ","}}">
+<body {{if .Dev}}data-demo {{end}}data-view="{{.View}}" data-role="{{.User.Role}}" data-area="{{.Area}}" data-tours-seen="{{join .User.ToursSeen ","}}">
 {{template "icon-sprite"}}
 <div class="shell">
   <aside class="sb" id="sidebar" aria-label="Main navigation">

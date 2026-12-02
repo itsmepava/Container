@@ -361,3 +361,27 @@ document.addEventListener("click", function (e) {
   box.appendChild(tpl.content.cloneNode(true));
   dlg.showModal();
 });
+
+// Demo mode: next to every upload button, offer a generated sample PDF so a
+// demo can be clicked through without real documents.
+(function () {
+  if (!document.body.hasAttribute("data-demo")) return;
+  document.querySelectorAll("form.upload").forEach(function (f) {
+    var file = f.querySelector('input[type="file"]');
+    if (!file || file.disabled || f.nextElementSibling && f.nextElementSibling.matches(".sample-btn")) return;
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn sm ghost sample-btn";
+    b.textContent = "Use a sample file";
+    b.title = "Demo mode: attach a generated sample PDF";
+    b.addEventListener("click", function () {
+      var s = document.createElement("input");
+      s.type = "hidden"; s.name = "sample"; s.value = "1";
+      f.appendChild(s);
+      b.disabled = true;
+      b.textContent = "Attaching…";
+      f.submit();
+    });
+    f.insertAdjacentElement("afterend", b);
+  });
+})();

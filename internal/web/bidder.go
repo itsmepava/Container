@@ -211,7 +211,7 @@ func (s *Server) bidderAward(w http.ResponseWriter, r *http.Request) {
 func (s *Server) bidderTenderDoc(w http.ResponseWriter, r *http.Request) {
 	id := idParam(r, "id")
 	back := fmt.Sprintf("/b/tenders/%d/award", id)
-	data, ct, name, err := readUploadForm(r)
+	data, ct, name, err := s.readUploadForm(r)
 	if err != nil {
 		s.fail(w, r, err, back)
 		return
@@ -293,7 +293,7 @@ func (s *Server) bidderCompanyDoc(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, app.Errf("Add your company details first."), "/b/profile")
 		return
 	}
-	data, ct, name, err := readUploadForm(r)
+	data, ct, name, err := s.readUploadForm(r)
 	if err != nil {
 		s.fail(w, r, err, "/b/profile")
 		return
@@ -314,9 +314,12 @@ func (s *Server) bidderSubmit(w http.ResponseWriter, r *http.Request) {
 }
 
 // readUploadForm reads a multipart "file" field (PDF, JPG or PNG, up to 10 MB).
-func readUploadForm(r *http.Request) ([]byte, string, string, error) {
+func (s *Server) readUploadForm(r *http.Request) ([]byte, string, string, error) {
 	if err := r.ParseMultipartForm(12 << 20); err != nil {
 		return nil, "", "", app.Errf("That file is too large. The limit is 10 MB.")
+	}
+	if r.FormValue("sample") == "1" {
+		return s.app.SampleDoc(r.FormValue("kind"))
 	}
 	f, hdr, err := r.FormFile("file")
 	if err != nil {

@@ -576,3 +576,4 @@ dialog.wide{max-width:620px}
 .lot-acts{display:grid;gap:6px}
 .lot-acts form{margin:0}
 .lot-acts .btn{justify-content:flex-start;height:38px}
+.sample-btn{margin-left:4px;font-size:12px}

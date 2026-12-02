@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, View } from 'react-native';
 import { Banner, Body, Button, Card, Check, DocRow, Eyebrow, Field, H1, H2, Row, Screen } from '@/components/ui';
-import { api, ApiError, Doc, Lane, PickedFile } from '@/lib/api';
+import { api, ApiError, Doc, isDemo, Lane, PickedFile, SAMPLE_FILE } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { pickDocument, takePhoto } from '@/lib/files';
 import { useTheme } from '@/lib/theme';
@@ -14,10 +14,26 @@ const DOCS = [
 
 /** Asks whether to take a photo or choose a file, then returns the file. */
 export async function chooseFile(): Promise<PickedFile | null> {
-  if (Platform.OS === 'web') return pickDocument();
+  const demoMode = await isDemo();
+  if (Platform.OS === 'web') {
+    if (demoMode && globalThis.confirm?.('Demo mode: attach a generated sample PDF instead of choosing a file?')) return SAMPLE_FILE;
+    return pickDocument();
+  }
+  // 0 photo, 1 file, 2 cancel, 3 sample (demo mode only)
   const choice = await new Promise<number>(resolve => {
     if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions({ options: ['Take a photo', 'Choose a file', 'Cancel'], cancelButtonIndex: 2 }, resolve);
+      const options = demoMode ? ['Take a photo', 'Choose a file', 'Use a sample file (demo)', 'Cancel'] : ['Take a photo', 'Choose a file', 'Cancel'];
+      ActionSheetIOS.showActionSheetWithOptions({ options, cancelButtonIndex: options.length - 1 }, i => {
+        if (demoMode) resolve([0, 1, 3, 2][i]);
+        else resolve(i);
+      });
+    } else if (demoMode) {
+      // Android shows at most three buttons; tapping outside cancels.
+      Alert.alert('Add a document', 'Demo mode: you can attach a generated sample PDF.', [
+        { text: 'Sample file', onPress: () => resolve(3) },
+        { text: 'Photo', onPress: () => resolve(0) },
+        { text: 'File', onPress: () => resolve(1) },
+      ], { cancelable: true, onDismiss: () => resolve(2) });
     } else {
       Alert.alert('Add a document', undefined, [
         { text: 'Take a photo', onPress: () => resolve(0) },
@@ -28,6 +44,7 @@ export async function chooseFile(): Promise<PickedFile | null> {
   });
   if (choice === 0) return takePhoto();
   if (choice === 1) return pickDocument();
+  if (choice === 3) return SAMPLE_FILE;
   return null;
 }
 

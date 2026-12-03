@@ -9,3 +9,4 @@ node_modules/
 /e2e/screenshots/
 /.tools/
 /mobile/eimsky-forwarder.apk
+*.apk

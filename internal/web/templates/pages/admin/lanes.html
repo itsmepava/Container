@@ -1,6 +1,6 @@
 {{define "content"}}
 <div class="page-head"><div><h1>Lanes and sailings</h1><div class="sub">Each lane gets one pooled sailing per week. Factories book into open sailings.</div></div>
-  <div class="row"><a class="btn" href="/admin/lanes/new">+ New lane</a><a class="btn primary" href="/admin/sailings/new">+ New sailing</a></div></div>
+  <div class="row">{{if .User.IsAdmin}}<a class="btn" href="/admin/lanes/new">+ New lane</a>{{end}}<a class="btn primary" href="/admin/sailings/new">+ New sailing</a></div></div>
 <div class="stack">
 {{range .D.Rows}}{{$l := .L}}
 <section class="card">
@@ -8,7 +8,7 @@
     <div><div class="row"><h2>{{$l.Label}}</h2>{{if not $l.Active}}<span class="pill red">Inactive</span>{{end}}</div>
       <div class="muted small">Default {{$l.DefaultBox}} grade {{$l.DefaultGrade}} · co-load USD {{n2 $l.ColoadRate}}/W/M · booking estimate USD {{n2 $l.EstimatePerWM}}/W/M{{if $l.OriginCFS}} · {{$l.OriginCFS}}{{end}}
         · expected bids {{range $code, $v := $l.Rates}}{{$code}} {{usd0 $v}} {{end}}{{if $l.FallbackName}} · no-bid fallback {{$l.FallbackName}}{{end}}</div></div>
-    <div class="row"><a class="btn sm" href="/admin/lanes/{{$l.ID}}">Edit lane</a><a class="btn sm" href="/admin/sailings/new?lane={{$l.ID}}">+ Sailing</a></div>
+    <div class="row"><a class="btn sm" href="/admin/lanes/{{$l.ID}}">{{if $.User.IsAdmin}}Edit lane{{else}}View lane{{end}}</a><a class="btn sm" href="/admin/sailings/new?lane={{$l.ID}}">+ Sailing</a></div>
   </div>
   {{if .Sailings}}
   <div class="table-wrap"><table>

@@ -28,6 +28,21 @@ type Config struct {
 	// SMSWebhookURL receives POST {"to":..., "message":...} for OTP texts.
 	SMSWebhookURL   string
 	SMSWebhookToken string
+	// How the webhook expects the token: SMS_WEBHOOK_AUTH_HEADER (default
+	// Authorization) and SMS_WEBHOOK_AUTH_SCHEME (default Bearer when the
+	// header is Authorization, none otherwise; "none" for a bare token).
+	SMSWebhookAuthHeader string
+	SMSWebhookAuthScheme string
+	// SMS_WEBHOOK_HEADERS: extra headers, "Name: value; Name2: value2".
+	SMSWebhookHeaders map[string]string
+	// Body: SMS_WEBHOOK_TO_FIELD / SMS_WEBHOOK_MESSAGE_FIELD (default to /
+	// message), SMS_WEBHOOK_FIELDS fixed extras "key=value; key2=value2"
+	// (e.g. user_id, api_key, sender_id), SMS_WEBHOOK_STRIP_PLUS=true sends
+	// 94771234567 instead of +94771234567.
+	SMSToField      string
+	SMSMessageField string
+	SMSExtraFields  map[string]string
+	SMSStripPlus    bool
 
 	ExpoPushURL     string
 	ExpoAccessToken string
@@ -52,20 +67,27 @@ func envBool(k string, def bool) bool {
 // Load reads the configuration. Missing secrets fall back to development values.
 func Load() Config {
 	c := Config{
-		Addr:            env("ADDR", ":8080"),
-		BaseURL:         strings.TrimRight(env("BASE_URL", "http://localhost:8080"), "/"),
-		DatabaseURL:     env("DATABASE_URL", "postgres://eimsky:eimsky@localhost:5432/eimsky?sslmode=disable"),
-		DataDir:         env("DATA_DIR", "./data"),
-		DevMode:         envBool("DEV_MODE", true),
-		SMTPHost:        env("SMTP_HOST", ""),
-		SMTPUser:        env("SMTP_USER", ""),
-		SMTPPass:        env("SMTP_PASS", ""),
-		SMTPFrom:        env("SMTP_FROM", "Eimsky <no-reply@eimsky.local>"),
-		SMSWebhookURL:   env("SMS_WEBHOOK_URL", ""),
-		SMSWebhookToken: env("SMS_WEBHOOK_TOKEN", ""),
-		ExpoPushURL:     env("EXPO_PUSH_URL", "https://exp.host/--/api/v2/push/send"),
-		ExpoAccessToken: env("EXPO_ACCESS_TOKEN", ""),
-		PushEnabled:     envBool("PUSH_ENABLED", true),
+		Addr:                 env("ADDR", ":8080"),
+		BaseURL:              strings.TrimRight(env("BASE_URL", "http://localhost:8080"), "/"),
+		DatabaseURL:          env("DATABASE_URL", "postgres://eimsky:eimsky@localhost:5432/eimsky?sslmode=disable"),
+		DataDir:              env("DATA_DIR", "./data"),
+		DevMode:              envBool("DEV_MODE", false), // demo features are opt-in: set DEV_MODE=true for local demos
+		SMTPHost:             env("SMTP_HOST", ""),
+		SMTPUser:             env("SMTP_USER", ""),
+		SMTPPass:             env("SMTP_PASS", ""),
+		SMTPFrom:             env("SMTP_FROM", "Eimsky <no-reply@eimsky.local>"),
+		SMSWebhookURL:        env("SMS_WEBHOOK_URL", ""),
+		SMSWebhookToken:      env("SMS_WEBHOOK_TOKEN", ""),
+		SMSWebhookAuthHeader: env("SMS_WEBHOOK_AUTH_HEADER", "Authorization"),
+		SMSWebhookAuthScheme: env("SMS_WEBHOOK_AUTH_SCHEME", ""),
+		SMSWebhookHeaders:    parsePairs(env("SMS_WEBHOOK_HEADERS", ""), ":"),
+		SMSToField:           env("SMS_WEBHOOK_TO_FIELD", "to"),
+		SMSMessageField:      env("SMS_WEBHOOK_MESSAGE_FIELD", "message"),
+		SMSExtraFields:       parsePairs(env("SMS_WEBHOOK_FIELDS", ""), "="),
+		SMSStripPlus:         envBool("SMS_WEBHOOK_STRIP_PLUS", false),
+		ExpoPushURL:          env("EXPO_PUSH_URL", "https://exp.host/--/api/v2/push/send"),
+		ExpoAccessToken:      env("EXPO_ACCESS_TOKEN", ""),
+		PushEnabled:          envBool("PUSH_ENABLED", true),
 	}
 	c.SMTPPort, _ = strconv.Atoi(env("SMTP_PORT", "587"))
 	c.CookieSecure = envBool("COOKIE_SECURE", strings.HasPrefix(c.BaseURL, "https://"))
@@ -83,4 +105,16 @@ func Load() Config {
 		c.FileKey = sum[:]
 	}
 	return c
+}
+
+// parsePairs reads "a<sep>1; b<sep>2" (semicolons or new lines between pairs).
+func parsePairs(s, sep string) map[string]string {
+	out := map[string]string{}
+	for _, part := range strings.FieldsFunc(s, func(r rune) bool { return r == ';' || r == '\n' }) {
+		k, v, ok := strings.Cut(part, sep)
+		if k = strings.TrimSpace(k); ok && k != "" {
+			out[k] = strings.TrimSpace(v)
+		}
+	}
+	return out
 }

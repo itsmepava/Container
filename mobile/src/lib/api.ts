@@ -198,7 +198,8 @@ export type Shipper = {
   documents: Doc[];
 };
 
-export type Award = { tender: Tender; shippers: Shipper[]; originCfs: string; confirmation?: Doc; blCopy?: Doc };
+export type Milestone = { kind: string; seq: number; label: string; short: string; help: string; done: boolean; next: boolean; at?: string; reference?: string; note?: string };
+export type Award = { tender: Tender; shippers: Shipper[]; originCfs: string; confirmation?: Doc; blCopy?: Doc; milestones?: Milestone[] };
 export type Lane = { id: number; label: string; origin: string; dest: string };
 export type Notice = { id: number; title: string; body: string; read: boolean; createdAt: string };
 export type Inclusion = { key: string; label: string };
@@ -249,6 +250,7 @@ export const api = {
   bid: (id: number, b: { amount: number; vesselId: number; includes: Record<string, boolean>; note: string }) => request<Tender>('PUT', `/tenders/${id}/bid`, b),
   withdraw: (id: number) => request<Tender>('DELETE', `/tenders/${id}/bid`),
   award: (id: number) => request<Award>('GET', `/tenders/${id}/award`),
+  recordMilestone: (id: number, m: { kind: string; at?: string; reference?: string; note?: string }) => request<Milestone[]>('POST', `/tenders/${id}/milestones`, m),
   uploadConfirmation: async (id: number, file: PickedFile) => request<Doc>('POST', `/tenders/${id}/confirmation`, undefined, await formWith(file)),
   uploadTenderDoc: async (id: number, kind: 'booking_confirmation' | 'bl_copy', file: PickedFile) => request<Doc>('POST', `/tenders/${id}/documents`, undefined, await formWith(file, { kind })),
   // Build the link from the server this app talks to (the server's own idea of

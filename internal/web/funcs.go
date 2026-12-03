@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"html/template"
 	"math"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +40,15 @@ var funcs = template.FuncMap{
 		return nil
 	},
 	"money": domain.Money,
+	// pageURL keeps a list's filters and changes only its page number.
+	"pageURL": func(path string, q url.Values, page int) string {
+		v := url.Values{}
+		for k, vs := range q {
+			v[k] = vs
+		}
+		v.Set("page", strconv.Itoa(page))
+		return path + "?" + v.Encode()
+	},
 	"firstName": func(name string) string {
 		if f := strings.Fields(name); len(f) > 0 {
 			return f[0]

@@ -44,6 +44,7 @@ func (s *Server) opsRoutes(r chi.Router) {
 	r.Post("/tenders/{id}/payout", s.tenderPayout)
 	r.Post("/tenders/{id}/invite", s.tenderInvite)
 	r.Post("/tenders/{id}/docs", s.tenderUpload)
+	r.Post("/tenders/{id}/milestones", s.opsMilestone)
 	r.Get("/bookings", s.opsBookings)
 	r.Get("/bookings/{id}", s.opsBooking)
 	r.Post("/bookings/{id}/docs", s.opsBookingUpload)
@@ -341,6 +342,7 @@ type tenderData struct {
 	Forwarders []*app.Company
 	Docs       []*app.Document
 	Missing    map[int64][]string
+	Timeline   *app.Timeline // post-B/L milestones once awarded
 }
 
 func (s *Server) tenderPage(w http.ResponseWriter, r *http.Request) {
@@ -352,6 +354,7 @@ func (s *Server) tenderPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := tenderData{V: v, Fallback: s.app.Fallback(ctx, v.Tender)}
+	d.Timeline, _ = s.app.ContainerTimeline(ctx, v.Tender.ContainerID)
 	all, _ := s.app.Companies(ctx, "forwarder", "approved", "")
 	invited := map[string]bool{}
 	for _, n := range v.Invited {
@@ -421,13 +424,13 @@ func (s *Server) tenderUpload(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) opsBookings(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	bs, err := s.app.SearchBookings(r.Context(), q.Get("q"), q.Get("status"), 0, 300)
+	pg, err := s.app.SearchBookingsPage(r.Context(), q.Get("q"), q.Get("status"), 0, pageParam(r), 0)
 	if err != nil {
 		s.fail(w, r, err, "")
 		return
 	}
-	missing, _ := s.app.MissingDocs(r.Context(), bs)
-	s.render(w, r, "ops/bookings", s.page(r, "Bookings", map[string]any{"Bookings": bs, "Q": q.Get("q"), "Status": q.Get("status"), "Missing": missing}))
+	missing, _ := s.app.MissingDocs(r.Context(), pg.Items)
+	s.render(w, r, "ops/bookings", s.page(r, "Bookings", map[string]any{"Bookings": pg.Items, "Pager": pg, "Q": q.Get("q"), "Status": q.Get("status"), "Missing": missing}))
 }
 
 func (s *Server) opsBooking(w http.ResponseWriter, r *http.Request) {
@@ -447,6 +450,7 @@ func (s *Server) opsBooking(w http.ResponseWriter, r *http.Request) {
 	d["Contacts"], _ = s.app.UsersWhere(ctx, "u.company_id=$1 AND u.active", b.CompanyID)
 	if b.ContainerID != 0 {
 		d["TenderID"] = s.app.TenderForContainer(ctx, b.ContainerID)
+		d["Timeline"], _ = s.app.ContainerTimeline(ctx, b.ContainerID)
 	}
 	s.render(w, r, "ops/booking", s.page(r, b.Ref, d))
 }
@@ -473,20 +477,17 @@ func (s *Server) opsBookingCancel(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) opsInvoices(w http.ResponseWriter, r *http.Request) {
 	st := r.URL.Query().Get("status")
-	vs, err := s.app.Invoices(r.Context(), 0, st)
+	pg, err := s.app.InvoicesPage(r.Context(), 0, st, pageParam(r), 0)
 	if err != nil {
 		s.fail(w, r, err, "")
 		return
 	}
-	var due, paid int64
-	for _, v := range vs {
-		if v.Status == "paid" {
-			paid += v.TotalCents
-		} else if v.Status == "issued" {
-			due += v.TotalCents
-		}
+	due, paid, _, err := s.app.InvoiceTotals(r.Context(), 0)
+	if err != nil {
+		s.fail(w, r, err, "")
+		return
 	}
-	s.render(w, r, "ops/invoices", s.page(r, "Invoices", map[string]any{"Invoices": vs, "Status": st, "Due": due, "Paid": paid}))
+	s.render(w, r, "ops/invoices", s.page(r, "Invoices", map[string]any{"Invoices": pg.Items, "Pager": pg, "Status": st, "Due": due, "Paid": paid}))
 }
 
 func (s *Server) opsInvoicePDF(w http.ResponseWriter, r *http.Request) {
@@ -656,4 +657,18 @@ func showOption(p *app.Planner) int64 {
 		return p.Fleet[0].Option.ID
 	}
 	return 0
+}
+
+// opsMilestone lets Eimsky staff record a milestone on the forwarder's behalf.
+func (s *Server) opsMilestone(w http.ResponseWriter, r *http.Request) {
+	id := idParam(r, "id")
+	back := r.Referer()
+	if back == "" {
+		back = fmt.Sprintf("/ops/tenders/%d", id)
+	}
+	if err := s.recordMilestone(r, id); err != nil {
+		s.fail(w, r, err, back)
+		return
+	}
+	s.done(w, r, "Milestone recorded on the forwarder's behalf. The factories have been told.", back)
 }

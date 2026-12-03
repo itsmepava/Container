@@ -55,6 +55,7 @@ func Errf(format string, args ...any) error { return &UserError{Msg: fmt.Sprintf
 var (
 	ErrNotFound  = &UserError{Msg: "We couldn't find that. It may have been removed."}
 	ErrForbidden = &UserError{Msg: "You don't have access to that."}
+	ErrAdminOnly = &UserError{Msg: "Only Eimsky admins can change prices, cost caps and stowage."}
 )
 
 // IsUserError reports whether err's message can be shown as-is.

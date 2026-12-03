@@ -37,10 +37,21 @@ func TestPlannerWorkflow(t *testing.T) {
 	if _, err := a.RemoveLaneOption(ctx, ops, opts[len(opts)-1].ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.SavePlannerMoney(ctx, ops, sha.ID, 85, 50, 60); err == nil {
+	// Prices, cost caps and stowage are admin-only: ops is refused, nothing changes.
+	admin := userByEmail(t, a, "admin@eimsky.test")
+	if err := a.SavePlannerMoney(ctx, ops, sha.ID, 80, 99, 5); err != ErrAdminOnly {
+		t.Fatalf("ops changed lane money: %v", err)
+	}
+	if l, _ := a.LaneByID(ctx, sha.ID); l.EstimatePerWM != 50 || a.Settings(ctx).Stowage != 0.85 {
+		t.Fatalf("lane money changed by ops: %.2f %.2f", l.EstimatePerWM, a.Settings(ctx).Stowage)
+	}
+	if _, err := a.SaveLane(ctx, ops, LaneInput{ID: sha.ID, Origin: "CNSHA", Dest: "LKCMB", Active: true, ColoadRate: 1, EstimatePerWM: 1, DefaultBox: "40HC", DefaultGrade: "A"}); err != ErrAdminOnly {
+		t.Fatalf("ops edited a lane: %v", err)
+	}
+	if err := a.SavePlannerMoney(ctx, admin, sha.ID, 85, 50, 60); err == nil {
 		t.Fatal("handling above the selling price accepted")
 	}
-	if err := a.SavePlannerMoney(ctx, ops, sha.ID, 85, 50, 5); err != nil {
+	if err := a.SavePlannerMoney(ctx, admin, sha.ID, 85, 50, 5); err != nil {
 		t.Fatal(err)
 	}
 

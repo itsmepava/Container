@@ -39,7 +39,7 @@
       <td><div class="fillcell"><div class="meter {{if lt .FillPct .BreakEvenPct}}amber{{end}}"><span style="width:{{pctw .FillPct}}"></span></div><b class="num">{{pct .FillPct}}</b></div></td>
       <td class="right num">{{n1 .Used}} / {{n1 .Usable}}{{if gt .Overflow 0.0}} <span class="pill amber plain">+{{n1 .Overflow}}</span>{{end}}</td>
       <td class="nowrap">{{dt .Sailing.PlanLockAt}}</td>
-      <td><span class="pill {{badgeClass .Badge}}">{{title (lower .Badge)}}</span></td>
+      <td><span class="pill {{badgeClass .Badge}}" title="{{.Econ.Reason}}">{{title (lower .Badge)}}</span></td>
       <td class="right"><a class="btn sm" href="/ops/sailings/{{.Sailing.ID}}/plan">Plan</a></td>
     </tr>
     {{end}}
@@ -85,7 +85,7 @@
     {{if eq $s.Status "open"}}
     <section class="card">
       <h2 style="margin-bottom:10px" data-tour="pools-decide">Decide for this sailing</h2>
-      {{if $p.Below}}<div class="alert warn" style="margin-bottom:10px">{{pct $p.PrimaryFill}} full, below the {{pct $p.Threshold}} own-box threshold: co-load, a smaller box or rolling to the next sailing is recommended.</div>{{end}}
+      {{if $p.Below}}<div class="alert warn" style="margin-bottom:10px"><div><b>Co-load recommended.</b> No container option passes the pool test (positive margin at USD {{printf "%g" $p.Sell}}/W/M, cheaper than co-load at USD {{printf "%g" $p.ColoadRate}}/W/M, at least {{pct $p.Threshold}} full). {{$p.PrimaryEcon.Reason}}</div></div>{{else if $p.PrimaryEcon.Pool}}<div class="alert good" style="margin-bottom:10px">{{$p.PrimaryEcon.Reason}}</div>{{else if $p.PrimaryEcon.Reason}}<div class="alert info" style="margin-bottom:10px"><div>Container 1 as loaded: {{$p.PrimaryEcon.Reason}} {{with $p.BestFleetPlan}}A {{.Option.Spec.Code}} grade {{.Option.Grade}} would pass: compare it in the load planner.{{end}}</div></div>{{end}}
       {{if $p.PoolOptions}}
       <div class="stack-sm">
         {{range $p.PoolOptions}}

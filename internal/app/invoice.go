@@ -62,8 +62,28 @@ func (a *App) InvoiceForBooking(ctx context.Context, u *User, bookingID int64) (
 }
 
 // Invoices lists invoices for a company (0 for all).
+// Invoices returns every invoice for a company (0 = all), newest first.
 func (a *App) Invoices(ctx context.Context, companyID int64, status string) ([]*Invoice, error) {
-	return a.queryInvoices(ctx, `($1=0 OR i.company_id=$1) AND ($2='' OR i.status=$2) ORDER BY i.issued_at DESC LIMIT 500`, companyID, status)
+	return a.queryInvoices(ctx, `($1=0 OR i.company_id=$1) AND ($2='' OR i.status=$2) ORDER BY i.issued_at DESC, i.id DESC`, companyID, status)
+}
+
+// InvoicesPage returns one page of invoices for a company (0 = all), newest first.
+func (a *App) InvoicesPage(ctx context.Context, companyID int64, status string, page, size int) (Paged[*Invoice], error) {
+	p := newPaged[*Invoice](page, size)
+	if err := a.DB.QueryRow(ctx, `SELECT count(*) FROM invoices i WHERE ($1=0 OR i.company_id=$1) AND ($2='' OR i.status=$2)`, companyID, status).Scan(&p.Total); err != nil {
+		return p, err
+	}
+	vs, err := a.queryInvoices(ctx, `($1=0 OR i.company_id=$1) AND ($2='' OR i.status=$2) ORDER BY i.issued_at DESC, i.id DESC LIMIT $3 OFFSET $4`, companyID, status, p.Size, p.offset())
+	p.Items = vs
+	return p, err
+}
+
+// InvoiceTotals sums every invoice for a company (0 = all): outstanding,
+// paid, and how many are outstanding.
+func (a *App) InvoiceTotals(ctx context.Context, companyID int64) (due, paid int64, open int, err error) {
+	err = a.DB.QueryRow(ctx, `SELECT COALESCE(sum(total_cents) FILTER (WHERE status='issued'),0), COALESCE(sum(total_cents) FILTER (WHERE status='paid'),0),
+		count(*) FILTER (WHERE status='issued') FROM invoices WHERE ($1=0 OR company_id=$1)`, companyID).Scan(&due, &paid, &open)
+	return
 }
 
 func (a *App) MarkInvoicePaid(ctx context.Context, actor *User, id int64, paid bool) error {

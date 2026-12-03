@@ -142,11 +142,14 @@ Set these as environment variables (see `.env.example`).
 |---|---|---|
 | `DATABASE_URL` | local `eimsky` database | Postgres connection string |
 | `BASE_URL` | `http://localhost:8080` | Used in emails and document links |
-| `DEV_MODE` | `true` | Shows OTP codes, demo logins and `/dev/mail`. **Set `false` in production** |
-| `FILE_KEY` | dev key | 64 hex chars (`openssl rand -hex 32`). Required when `DEV_MODE=false` |
+| `DEV_MODE` | `false` | `true` turns on demo features: sign-in codes on screen, demo logins, `/dev/mail` and sample documents. `./start.sh`, `make` and Docker Compose set it for local demos. **Never on a real server** |
+| `FILE_KEY` | dev key in demo mode | 64 hex chars (`openssl rand -hex 32`). Required unless `DEV_MODE=true` |
 | `DATA_DIR` | `./data` | Encrypted documents |
 | `SMTP_*` | unset | Without SMTP, emails are logged and shown on `/dev/mail` |
-| `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | unset | Eimsky POSTs `{"to","message"}` for OTP texts. Point it at your SMS provider (or a small adapter) |
+| `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | unset | Eimsky POSTs JSON `{"to","message"}` for sign-in codes, token as `Authorization: Bearer` |
+| `SMS_WEBHOOK_AUTH_HEADER`, `SMS_WEBHOOK_AUTH_SCHEME` | `Authorization`, `Bearer` | Header and scheme for the token (`none` = bare token), e.g. `X-API-Key` |
+| `SMS_WEBHOOK_HEADERS` | unset | Extra headers: `Name: value; Name2: value2` |
+| `SMS_WEBHOOK_TO_FIELD`, `SMS_WEBHOOK_MESSAGE_FIELD`, `SMS_WEBHOOK_FIELDS`, `SMS_WEBHOOK_STRIP_PLUS` | `to`, `message`, unset, `false` | Body field names, fixed extra fields (`sender_id=Eimsky; user_id=42`), and `true` to send `9477…` without `+`. Together these plug in a Sri Lankan gateway (Notify.lk, Dialog) without code changes |
 | `EXPO_ACCESS_TOKEN`, `PUSH_ENABLED` | unset, `true` | Push goes through Expo's push service |
 | `JOBS_INTERVAL` | `30s` | Background job tick |
 
@@ -172,7 +175,7 @@ These need your accounts or decisions; everything else is built.
 
 1. **Hosting:**
    - Run the Docker image (or the binary) behind HTTPS with managed Postgres.
-   - Set `DEV_MODE=false`, `BASE_URL` and `FILE_KEY`, and back up the key.
+   - Leave `DEV_MODE` unset (off), set `BASE_URL` and `FILE_KEY`, and back up the key.
    - Mount `DATA_DIR` on persistent storage.
 2. **First admin:** `eimsky create-admin you@company.com 'a-strong-password'`. Then add lanes, sailings and staff from Admin.
 3. **Email:** SMTP credentials from any provider (SES, Postmark, SendGrid, Mailgun).

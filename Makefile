@@ -1,5 +1,8 @@
 # Common tasks. Postgres must be reachable at DATABASE_URL / TEST_DATABASE_URL.
 TEST_DATABASE_URL ?= postgres://eimsky:eimsky@localhost:5432/eimsky_test?sslmode=disable
+# Local development runs with demo features on; production leaves DEV_MODE unset (off).
+DEV_MODE ?= true
+export DEV_MODE
 
 .PHONY: run seed build test test-go test-mobile e2e up down mobile web-mobile fmt
 

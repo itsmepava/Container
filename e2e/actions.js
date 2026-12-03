@@ -218,10 +218,31 @@ async function openDialogFor(page, action) {
     await ops.goto(BASE + plan);
     const optAction = await ops.locator('form[action^="/ops/lanes/"][action$="/options"]').getAttribute('action');
     const laneBase = optAction.replace(/\/options$/, '');
-    await openDialogFor(ops, `${laneBase}/money`);
-    await submit(ops, `${laneBase}/money`, 'Loading and money saved', async f => { await f.locator('[name=sell]').fill('51'); });
-    await openDialogFor(ops, `${laneBase}/money`);
-    await submit(ops, `${laneBase}/money`, 'Loading and money saved', async f => { await f.locator('[name=sell]').fill('50'); });
+    // Ops sees lane money read-only and is refused if it posts anyway; admin can change it.
+    if (await ops.locator(`form[action="${laneBase}/money"]`).count()) problems.push('[lane money] ops is shown an editable form');
+    if (!(await ops.locator('[data-money-readonly]').count())) problems.push('[lane money] ops sees no read-only lane money');
+    await ops.evaluate(async (u) => {
+      const t = document.querySelector('meta[name=csrf-token]').content;
+      const fd = new FormData(); fd.append('eff', '80'); fd.append('sell', '99'); fd.append('hand', '5');
+      await fetch(u, { method: 'POST', body: fd, headers: { 'X-CSRF-Token': t }, redirect: 'manual' });
+    }, BASE + laneBase + '/money');
+    await ops.goto(BASE + plan);
+    {
+      const f = ops.locator('[data-flash]');
+      const text = (await f.count()) ? await f.first().textContent() : '';
+      if (!/Only Eimsky admins/.test(text)) problems.push('[lane money] ops POST not refused: ' + text);
+      const ro = await ops.locator('[data-money-readonly]').textContent();
+      if (!/USD 50\b/.test(ro) || !/85%/.test(ro)) problems.push('[lane money] values changed by ops: ' + ro.replace(/\s+/g, ' '));
+    }
+    {
+      const admP = await session(browser, 'admin@eimsky.test');
+      await admP.goto(BASE + plan);
+      await openDialogFor(admP, `${laneBase}/money`);
+      await submit(admP, `${laneBase}/money`, 'Loading and money saved', async f => { await f.locator('[name=sell]').fill('51'); });
+      await openDialogFor(admP, `${laneBase}/money`);
+      await submit(admP, `${laneBase}/money`, 'Loading and money saved', async f => { await f.locator('[name=sell]').fill('50'); });
+      await admP.context().close();
+    }
     await openDialogFor(ops, optAction);
     await submit(ops, optAction, 'Container option added', async f => {
       await f.locator('[name=box]').selectOption('20GP');
@@ -359,6 +380,19 @@ async function openDialogFor(page, action) {
     step('ops: bookings, booking detail, upload on behalf, cancel');
     await ops.goto(BASE + '/ops/bookings?q=EIM&status=booked');
     await ops.goto(BASE + '/ops/bookings');
+    {
+      const pager = await ops.locator('.pager').textContent().catch(() => '');
+      if (!/of \d+/.test(pager)) problems.push('[pagination] bookings list has no pager');
+      const next = ops.locator('.pager a[rel=next]');
+      if (await next.count()) {
+        await Promise.all([ops.waitForNavigation(), next.click()]);
+        if (!/page=2/.test(ops.url()) || !(await ops.locator('a[href^="/ops/bookings/"]').count())) problems.push('[pagination] page 2 is empty');
+        await ops.goto(BASE + '/ops/bookings');
+      }
+      await ops.goto(BASE + '/ops/invoices');
+      if (!/of \d+/.test(await ops.locator('.pager').textContent().catch(() => ''))) problems.push('[pagination] invoices list has no pager');
+      await ops.goto(BASE + '/ops/bookings');
+    }
     const anyOpen = ops.locator('a[href^="/ops/bookings/"]').first();
     await anyOpen.click();
     await ops.waitForLoadState('load');
@@ -469,6 +503,41 @@ async function openDialogFor(page, action) {
     step('viewer: insights');
     const jaaf = await session(browser, 'jaaf@eimsky.test');
     for (const w of [4, 8, 13, 26]) await jaaf.goto(`${BASE}/insights?weeks=${w}`);
+
+    step('bidder portal: winning forwarder advances post-B/L milestones');
+    {
+      const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+      await ctx.addInitScript(() => { try { localStorage.setItem('eimsky:notour', '1'); } catch (e) {} });
+      const fw = await ctx.newPage();
+      await fw.goto(BASE + '/b/login');
+      await fw.fill('input[name=phone]', '0770000001');
+      await Promise.all([fw.waitForNavigation(), fw.click('button[type=submit]')]);
+      await fw.fill('input[name=code]', (await fw.locator('.alert.info b').textContent()).trim());
+      await Promise.all([fw.waitForNavigation(), fw.click('button[type=submit]')]);
+      await fw.goto(BASE + '/b/tenders?tab=awarded');
+      const won = fw.locator('.tender-card').first();
+      if (await won.count()) {
+        await Promise.all([fw.waitForNavigation(), won.click()]);
+        const action = await fw.locator('form[action$="/milestones"]').getAttribute('action').catch(() => null);
+        if (action) {
+          await submit(fw, action, 'Milestone recorded', async f => { await f.locator('[name=reference]').fill('GI-E2E-1'); });
+          if (!(await fw.locator('.ms.done').count())) problems.push('[milestones] no step shown as done');
+          await submit(fw, action, 'Milestone recorded');
+          if ((await fw.locator('.ms.done').count()) < 2) problems.push('[milestones] second step not recorded');
+          // A step out of order is refused by the server.
+          const tid = action.split('/')[3];
+          await fw.evaluate(async (u) => {
+            const t = document.querySelector('meta[name=csrf-token]').content;
+            const fd = new FormData(); fd.append('kind', 'destuffed_ready');
+            await fetch(u, { method: 'POST', body: fd, headers: { 'X-CSRF-Token': t }, redirect: 'manual' });
+          }, BASE + action);
+          await fw.goto(`${BASE}/b/tenders/${tid}/award`);
+          const fl = fw.locator('[data-flash]');
+          if (!(await fl.count()) || !/first/.test(await fl.first().textContent())) problems.push('[milestones] out-of-order step not refused');
+        } else problems.push('[milestones] no milestone form for the winner');
+      } else problems.push('[milestones] winner has no awarded tender');
+      await ctx.close();
+    }
 
     step('bidder portal: phone sign-in, sealed bid, award documents');
     {

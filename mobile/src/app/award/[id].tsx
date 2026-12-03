@@ -7,6 +7,7 @@ import { api, Award } from '@/lib/api';
 import { day, dayTime, money } from '@/lib/format';
 import { useTheme } from '@/lib/theme';
 import { chooseFile } from '../register';
+import { MilestoneTimeline } from '@/components/MilestoneTimeline';
 
 async function openDoc(id: number) {
   const { url } = await api.documentLink(id);
@@ -78,6 +79,8 @@ export default function AwardScreen() {
           {msg ? <Banner tone="green" text={msg} /> : null}
           {error ? <Banner tone="red" text={error} /> : null}
         </Card>
+
+        {award.milestones ? <MilestoneTimeline tenderId={id} steps={award.milestones} onChange={m => setAward(a => (a ? { ...a, milestones: m } : a))} /> : null}
 
         <H2 style={{ marginTop: 6 }}>Shippers in this box</H2>
         <Body small muted>Contact them for pickup at the origin CFS. Documents open by secure link and are deleted by Eimsky after handover.</Body>

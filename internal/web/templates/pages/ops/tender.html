@@ -61,6 +61,7 @@
 </div>
 
 <aside class="stack sticky">
+  {{with $d.Timeline}}{{template "timeline" (dict "T" . "Action" (printf "/ops/tenders/%d/milestones" $t.ID) "CSRF" $.CSRF "Now" $.Now "Staff" true)}}{{end}}
   {{if eq $t.Status "awarded"}}
   <section class="card good">
     <div class="eyebrow green">Awarded{{with $t.AwardedAt}} {{dtp .}}{{end}}{{if eq $t.AwardKind "fallback"}} · pre-agreed fallback rate{{end}}</div>

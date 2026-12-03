@@ -745,6 +745,7 @@ type AwardDetail struct {
 	Confirmation *Document
 	BLCopy       *Document
 	OriginCFS    string
+	Timeline     *Timeline // post-B/L import milestones
 }
 
 // AwardDetailFor returns shipper contacts and documents to the winning forwarder.
@@ -757,6 +758,9 @@ func (a *App) AwardDetailFor(ctx context.Context, u *User, tenderID int64) (*Awa
 		return nil, ErrNotFound
 	}
 	d := &AwardDetail{Tender: ft, OriginCFS: ft.Sailing.Lane.OriginCFS}
+	if d.Timeline, err = a.ContainerTimeline(ctx, ft.ContainerID); err != nil {
+		return nil, err
+	}
 	bs, err := a.queryBookings(ctx, a.DB, `b.container_id=$1 AND b.status='booked' ORDER BY b.confirmed_at, b.id`, ft.ContainerID)
 	if err != nil {
 		return nil, err

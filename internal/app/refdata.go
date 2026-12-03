@@ -96,6 +96,11 @@ type Lane struct {
 	HandlingPerWM float64 // planner: handling cost per W/M
 }
 
+// EconRates are the numbers the shared pool-vs-co-load decision uses on this lane.
+func (l *Lane) EconRates(st Settings) domain.EconRates {
+	return domain.EconRates{SellPerWM: l.EstimatePerWM, HandlingPerWM: l.HandlingPerWM, ColoadRate: l.ColoadRate, MinFillPct: st.OwnBoxThreshold}
+}
+
 func (l *Lane) Label() string { return l.Origin.Label() + " → " + l.Dest.Label() }
 func (l *Lane) Short() string { return l.Origin.Name + " → " + l.Dest.Name }
 
@@ -185,6 +190,9 @@ type LaneInput struct {
 }
 
 func (a *App) SaveLane(ctx context.Context, actor *User, in LaneInput) (int64, error) {
+	if !actor.IsAdmin() {
+		return 0, ErrAdminOnly // lanes carry selling prices, cost caps and co-load rates
+	}
 	if in.Origin == "" || in.Dest == "" || in.Origin == in.Dest {
 		return 0, Errf("Choose two different ports for the lane.")
 	}

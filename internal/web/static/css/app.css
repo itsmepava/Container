@@ -476,7 +476,7 @@ pre.mail{white-space:pre-wrap;font:12.5px/1.5 var(--mono);background:var(--surfa
 .pill.best{background:var(--brand);color:#fff;border-color:var(--brand)}
 .pill.best::before{display:none}
 [data-theme="dark"] .pill.best{color:#141414}
-.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 14px;margin:8px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 14px;margin:8px 0 4px;padding-top:10px;border-top:1px solid var(--line)}
 .metrics>div{display:flex;flex-direction:column;gap:2px;min-width:0}
 .metrics>div>span{font-size:12px;color:var(--muted)}
 .metrics b{font:600 15px/1.2 var(--sans);font-variant-numeric:tabular-nums}
@@ -577,3 +577,19 @@ dialog.wide{max-width:620px}
 .lot-acts form{margin:0}
 .lot-acts .btn{justify-content:flex-start;height:38px}
 .sample-btn{margin-left:4px;font-size:12px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.econ-reason{font-size:13px;font-weight:500;margin:8px 0 0}
+
+/* Shipment milestones */
+.ms-list{list-style:none;margin:0;padding:0}
+.ms{position:relative;display:flex;gap:12px;padding:0 0 14px}
+.ms:not(:last-child)::before{content:"";position:absolute;left:12px;top:26px;bottom:2px;width:2px;background:var(--line)}
+.ms.done:not(:last-child)::before{background:var(--brand)}
+.ms-dot{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font:700 12px var(--sans);background:var(--surface-2);border:2px solid var(--line-strong);color:var(--muted);position:relative;z-index:1}
+.ms.done .ms-dot{background:var(--brand);border-color:var(--brand);color:#fff}
+.ms.next .ms-dot{border-color:var(--brand);color:var(--brand-ink);box-shadow:0 0 0 3px var(--brand-soft)}
+.ms-body{min-width:0;padding-top:2px}
+.ms-body b{color:var(--ink);font-size:14px}
+.ms:not(.done):not(.next) .ms-body b{color:var(--muted);font-weight:500}
+.ms-form{margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
+[data-theme="dark"] .ms.done .ms-dot{color:#141414}

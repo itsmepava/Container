@@ -27,6 +27,10 @@ if need_go; then
   export PATH="$PWD/.tools/go/bin:$PATH"
 fi
 
+# Local demo only: shows sign-in codes on screen, demo logins, /dev/mail and
+# sample documents. Never set DEV_MODE=true on a real server.
+export DEV_MODE=true
+
 echo "Building Eimsky…"
 go build -o bin/eimsky ./cmd/eimsky
 exec ./bin/eimsky demo "$@"

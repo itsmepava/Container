@@ -10,6 +10,7 @@
 </div>
 {{with .D.Move}}<div class="alert warn" style="margin-bottom:18px">Waiting for the shipper to answer: move to {{.TargetLabel}} · “{{.Reason}}” · asked {{ago .CreatedAt}}.</div>{{end}}
 {{if eq $b.Status "booked"}}<div class="card" style="margin-bottom:18px">{{template "tracker" .D.Steps}}</div>{{end}}
+{{with .D.Timeline}}<div style="margin-bottom:18px">{{template "timeline" (dict "T" . "Action" (printf "/ops/tenders/%d/milestones" .TenderID) "CSRF" $.CSRF "Now" $.Now "Staff" true)}}</div>{{end}}
 <div class="grid cols-2" style="align-items:start">
   <div class="stack">
     <section class="card">

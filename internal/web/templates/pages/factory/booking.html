@@ -46,6 +46,7 @@
 
 {{if or (eq $b.Status "booked") (eq $b.Status "held")}}
 <div class="card" style="margin-bottom:18px" data-tour="bk-track">{{template "tracker" $d.Steps}}</div>
+{{with $d.Timeline}}<div style="margin-bottom:18px">{{template "timeline" (dict "T" .)}}</div>{{end}}
 {{end}}
 
 <div class="grid cols-2" style="align-items:start">

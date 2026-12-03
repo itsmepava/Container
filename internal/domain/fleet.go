@@ -2,7 +2,6 @@ package domain
 
 import (
 	"fmt"
-	"math"
 )
 
 // FleetOption is one container option on a lane: a type, a grade and its
@@ -30,8 +29,9 @@ type FleetPlan struct {
 	WM        float64 // loaded W/M
 	Fit       []Lot
 	Rej       []Rejected
-	BreakEven float64 // W/M at which the box pays for itself; +Inf if never
+	BreakEven float64 // W/M at which the box covers its cost and beats co-load; +Inf if never
 	Margin    float64 // WM × (sell − handling) − cost
+	Econ      Econ    // the shared pool-vs-co-load verdict (see Economics)
 	Fill      float64 // CBM / usable, 0–1
 	WFill     float64 // kg / payload, 0–1
 	Best      bool
@@ -45,6 +45,8 @@ func (p FleetPlan) Status() [2]string {
 		return [2]string{"Nothing allowed in", "red"}
 	case p.Margin <= 0:
 		return [2]string{"Below break-even", "amber"}
+	case !p.Econ.Pool:
+		return [2]string{"Co-load cheaper", "amber"}
 	case p.Best:
 		return [2]string{"Best fit", "best"}
 	}
@@ -101,11 +103,19 @@ func fillLots(cands []Lot, usable, payload float64) (cbm, kg float64, fit []Lot,
 	return
 }
 
+// EconRates are the lane numbers every pool-vs-co-load decision uses.
+type EconRates struct {
+	SellPerWM     float64
+	HandlingPerWM float64
+	ColoadRate    float64
+	MinFillPct    float64
+}
+
 // PlanFleetOption fills one box of the option with the lots in booking
 // order. Lots its grade can't carry are rejected first; when the remaining
 // lots include categories that can't share a box, it keeps whichever side
 // loads more CBM and rejects the other side.
-func PlanFleetOption(o FleetOption, stowage float64, lots []Lot, sellPerWM, handlingPerWM float64) FleetPlan {
+func PlanFleetOption(o FleetOption, stowage float64, lots []Lot, r EconRates) FleetPlan {
 	lots = append([]Lot(nil), lots...)
 	SortByOrder(lots)
 	p := FleetPlan{Option: o, Nominal: o.Spec.InternalCBM, Usable: o.Spec.UsableCBM(stowage)}
@@ -184,29 +194,27 @@ func PlanFleetOption(o FleetOption, stowage float64, lots []Lot, sellPerWM, hand
 		p.WM += WM(l.CBM, l.Kg)
 	}
 	p.WM = Round(p.WM, 2)
-	unit := sellPerWM - handlingPerWM
-	p.BreakEven = math.Inf(1)
-	if unit > 0 {
-		p.BreakEven = o.Cost / unit
-	}
-	p.Margin = Round(p.WM*unit-o.Cost, 0)
 	if p.Usable > 0 {
 		p.Fill = p.CBM / p.Usable
 	}
+	p.Econ = Economics(EconInput{BoxCost: o.Cost, SellPerWM: r.SellPerWM, HandlingPerWM: r.HandlingPerWM, ColoadRate: r.ColoadRate,
+		WM: p.WM, FillPct: p.Fill * 100, MinFillPct: r.MinFillPct})
+	p.BreakEven, p.Margin = p.Econ.BreakEvenWM, p.Econ.Margin
 	if o.Spec.PayloadKg > 0 {
 		p.WFill = p.Kg / o.Spec.PayloadKg
 	}
 	return p
 }
 
-// PlanFleet plans every option and marks the one with the highest positive
-// margin as best. It returns the plans and the best one's index (-1: none).
-func PlanFleet(opts []FleetOption, stowage float64, lots []Lot, sellPerWM, handlingPerWM float64) ([]FleetPlan, int) {
+// PlanFleet plans every option and marks as best the one with the highest
+// margin among those Economics says to pool. It returns the plans and the
+// best one's index (-1: none, so co-load).
+func PlanFleet(opts []FleetOption, stowage float64, lots []Lot, r EconRates) ([]FleetPlan, int) {
 	out := make([]FleetPlan, len(opts))
 	best := -1
 	for i, o := range opts {
-		out[i] = PlanFleetOption(o, stowage, lots, sellPerWM, handlingPerWM)
-		if out[i].Margin > 0 && len(out[i].Fit) > 0 && (best < 0 || out[i].Margin > out[best].Margin) {
+		out[i] = PlanFleetOption(o, stowage, lots, r)
+		if out[i].Econ.Pool && len(out[i].Fit) > 0 && (best < 0 || out[i].Margin > out[best].Margin) {
 			best = i
 		}
 	}

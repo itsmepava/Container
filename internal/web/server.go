@@ -536,3 +536,12 @@ func formInts(r *http.Request, name string) []int64 {
 	}
 	return out
 }
+
+// pageParam reads ?page=N (1-based) for paginated lists.
+func pageParam(r *http.Request) int {
+	n, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	if n < 1 {
+		return 1
+	}
+	return n
+}

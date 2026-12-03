@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -133,11 +134,12 @@ type Planner struct {
 	Warnings     []string
 	Specs        []domain.ContainerSpec
 	ColoadRate   float64
-	ExpectedBid  float64
-	OwnPerCBM    float64 // expected freight per CBM for what is in the first box now
-	Threshold    float64 // own-box threshold, % fill
-	PrimaryFill  float64 // % fill of the first box
-	Below        bool    // first box is below the own-box threshold
+	ExpectedBid  float64     // all-in cost of Container 1's type and grade
+	PrimaryEcon  domain.Econ // pool-vs-co-load verdict for Container 1 as loaded
+	OwnPerCBM    float64     // expected freight per CBM for what is in the first box now
+	Threshold    float64     // own-box threshold, % fill
+	PrimaryFill  float64     // % fill of the first box
+	Below        bool        // first box is below the own-box threshold
 	HueOf        map[int64]string
 	Fleet        []domain.FleetPlan // the lane's container options, simulated
 	BestFleet    int                // index into Fleet; -1: none breaks even
@@ -305,7 +307,7 @@ func (a *App) Planner(ctx context.Context, sailingID int64) (*Planner, error) {
 	if err != nil {
 		return nil, err
 	}
-	p.Fleet, p.BestFleet = domain.PlanFleet(opts, st.Stowage, lots, p.Sell, p.Handling)
+	p.Fleet, p.BestFleet = domain.PlanFleet(opts, st.Stowage, lots, s.Lane.EconRates(st))
 	if bf := p.BestFleetPlan(); bf != nil {
 		why := map[int64]string{}
 		for _, r := range bf.Rej {
@@ -327,13 +329,22 @@ func (a *App) Planner(ctx context.Context, sailingID int64) (*Planner, error) {
 	}
 	p.TotalWM = domain.Round(p.TotalWM, 2)
 	p.PoolOptions = domain.PoolOptions(specs, st.Stowage, p.RequestedCBM, ownCode, s.Lane.Rates, s.Lane.ColoadRate)
-	p.ExpectedBid = s.Lane.Rates[ownCode]
-	p.BreakEvenCBM = domain.BreakEvenCBM(p.ExpectedBid, s.Lane.ColoadRate)
-	if pb := p.PrimaryBox(); pb != nil && pb.Box.UsedCBM() > 0 {
-		p.OwnPerCBM = p.ExpectedBid / pb.Box.UsedCBM()
-	}
-	if spec, ok := domain.SpecByCode(specs, ownCode); ok {
-		p.BreakEvenPct = p.BreakEvenCBM / spec.UsableCBM(st.Stowage) * 100
+	p.ExpectedBid = a.boxCost(ctx, s.Lane, ownCode, grade)
+	// The shared verdict for Container 1 as it is loaded now (same helper as the pools board).
+	if pb := p.PrimaryBox(); pb != nil {
+		var wm float64
+		for _, l := range pb.Lots {
+			wm += l.Booking.WM
+		}
+		p.PrimaryEcon = domain.Economics(domain.EconInput{BoxCost: p.ExpectedBid, SellPerWM: p.Sell, HandlingPerWM: p.Handling,
+			ColoadRate: s.Lane.ColoadRate, WM: wm, FillPct: pb.Box.FillPct(), MinFillPct: st.OwnBoxThreshold})
+		if wm > 0 {
+			p.OwnPerCBM = p.PrimaryEcon.CostPerWM
+		}
+		if pb.Box.Usable > 0 && !math.IsInf(p.PrimaryEcon.BreakEvenWM, 0) {
+			p.BreakEvenCBM = p.PrimaryEcon.BreakEvenWM
+			p.BreakEvenPct = p.BreakEvenCBM / pb.Box.Usable * 100
+		}
 	}
 
 	// Tenders for locked containers.
@@ -364,10 +375,20 @@ func (a *App) Planner(ctx context.Context, sailingID int64) (*Planner, error) {
 	if pb := p.PrimaryBox(); pb != nil && pb.Box.Usable > 0 {
 		p.PrimaryFill = p.RequestedCBM / pb.Box.Usable * 100
 	}
-	p.Below = p.RequestedCBM > 0 && p.PrimaryFill < p.Threshold
+	// Below = no container option passes the shared pool test (margin, beats
+	// co-load, fill threshold), so co-load, a smaller box or rolling over wins.
+	p.Below = p.RequestedCBM > 0 && p.BestFleet < 0
 	if p.NextSailing != nil && p.RequestedCBM > 0 {
 		p.PoolOptions = append(p.PoolOptions, domain.PoolOption{Key: "roll", Title: "Roll to " + p.NextSailing.Label(),
 			Detail: "Every lot moves to the next sailing; shippers are notified and their cost caps stay"})
+	}
+	// Recommend the same way as the planner and the pools board: an own box
+	// when a container option passes the shared pool test, else the cheapest
+	// of co-load and a smaller box plus co-load.
+	if !p.Below && p.RequestedCBM > 0 {
+		for i := range p.PoolOptions {
+			p.PoolOptions[i].Recommended = p.PoolOptions[i].Key == "own"
+		}
 	}
 	if p.Below {
 		best := -1
@@ -893,7 +914,9 @@ type PoolCard struct {
 	Usable       float64
 	Overflow     float64
 	BreakEvenPct float64
-	Badge        string // DECIDE, FILLING, CO-LOAD, BIDDING, AWARDED, CLOSED
+	WM           float64     // chargeable W/M booked into the pool
+	Econ         domain.Econ // the shared pool-vs-co-load verdict for the first box
+	Badge        string      // DECIDE, FILLING, CO-LOAD, BIDDING, AWARDED, CLOSED
 }
 
 func (c PoolCard) FillPct() float64 {
@@ -955,15 +978,29 @@ func (a *App) poolCard(ctx context.Context, s *Sailing, st Settings) (PoolCard, 
 		c.Usable += x.Spec.UsableCBM(st.Stowage)
 	}
 	var placed float64
-	_ = a.DB.QueryRow(ctx, `SELECT count(DISTINCT company_id), COALESCE(sum(cbm),0), COALESCE(sum(cbm) FILTER (WHERE container_id IS NOT NULL),0)
-		FROM bookings WHERE sailing_id=$1 AND status='booked' AND mode='pool'`, s.ID).Scan(&c.Shippers, &c.Used, &placed)
+	_ = a.DB.QueryRow(ctx, `SELECT count(DISTINCT company_id), COALESCE(sum(cbm),0), COALESCE(sum(cbm) FILTER (WHERE container_id IS NOT NULL),0), COALESCE(sum(wm),0)
+		FROM bookings WHERE sailing_id=$1 AND status='booked' AND mode='pool'`, s.ID).Scan(&c.Shippers, &c.Used, &placed, &c.WM)
 	c.Overflow = domain.Round(c.Used-c.Usable, 2)
 	if c.Overflow < 0 {
 		c.Overflow = 0
 	}
-	be := domain.BreakEvenCBM(s.Lane.Rates[c.BoxCode], s.Lane.ColoadRate)
-	if c.Usable > 0 && c.Containers > 0 {
-		c.BreakEvenPct = be / (c.Usable / float64(c.Containers)) * 100
+	if len(cs) > 0 {
+		// Same verdict as the load planner: the first box, carrying what fits.
+		perBox := cs[0].Spec.UsableCBM(st.Stowage)
+		wm := c.WM
+		if c.Used > perBox && c.Used > 0 {
+			wm = c.WM * perBox / c.Used
+		}
+		fill := 0.0
+		if perBox > 0 {
+			fill = math.Min(c.Used, perBox) / perBox * 100
+		}
+		r := s.Lane.EconRates(st)
+		c.Econ = domain.Economics(domain.EconInput{BoxCost: a.boxCost(ctx, s.Lane, cs[0].BoxCode, cs[0].Grade), SellPerWM: r.SellPerWM,
+			HandlingPerWM: r.HandlingPerWM, ColoadRate: r.ColoadRate, WM: wm, FillPct: fill, MinFillPct: r.MinFillPct})
+		if perBox > 0 && !math.IsInf(c.Econ.BreakEvenWM, 0) {
+			c.BreakEvenPct = c.Econ.BreakEvenWM / perBox * 100
+		}
 	}
 	switch s.Status {
 	case "tendering":
@@ -977,7 +1014,7 @@ func (a *App) poolCard(ctx context.Context, s *Sailing, st Settings) (PoolCard, 
 	default:
 		near := s.PlanLockAt.Sub(a.Now()) < 72*time.Hour
 		switch {
-		case near && c.FillPct() >= st.OwnBoxThreshold:
+		case near && c.Econ.Pool:
 			c.Badge = "DECIDE"
 		case near:
 			c.Badge = "CO-LOAD"
@@ -986,6 +1023,18 @@ func (a *App) poolCard(ctx context.Context, s *Sailing, st Settings) (PoolCard, 
 		}
 	}
 	return c, nil
+}
+
+// boxCost is the all-in cost of a box type and grade on a lane: the lane's
+// container option for it, else its cheapest option of that type, else the
+// expected bid. The planner and the pools board both use it.
+func (a *App) boxCost(ctx context.Context, l *Lane, code string, grade domain.Grade) float64 {
+	var cost float64
+	err := a.DB.QueryRow(ctx, `SELECT cost FROM lane_options WHERE lane_id=$1 AND box_code=$2 ORDER BY (grade=$3) DESC, cost LIMIT 1`, l.ID, code, string(grade)).Scan(&cost)
+	if err == nil && cost > 0 {
+		return cost
+	}
+	return l.Rates[code]
 }
 
 // Decide applies ops' choice for a sailing: own box, co-load everything, or hybrid.

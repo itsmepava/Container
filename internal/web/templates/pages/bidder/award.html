@@ -22,6 +22,7 @@
     </table></div>
   </section>
   <aside class="stack">
+    {{with $d.Timeline}}{{template "timeline" (dict "T" . "Action" (printf "/b/tenders/%d/milestones" $t.ID) "CSRF" $.CSRF "Now" $.Now)}}{{end}}
     <section class="card">
       <h3 style="margin-bottom:10px">Your documents</h3>
       {{template "doc-row" (dict "Label" "Booking confirmation" "Doc" $d.Confirmation "Help" "Upload as soon as space is booked with the line.")}}

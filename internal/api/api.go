@@ -67,6 +67,8 @@ func (x *API) Handler() http.Handler {
 				r.Get("/tenders/{id}/award", x.award)
 				r.Post("/tenders/{id}/confirmation", x.confirmation)
 				r.Post("/tenders/{id}/documents", x.confirmation)
+				r.Get("/tenders/{id}/milestones", x.milestones)
+				r.Post("/tenders/{id}/milestones", x.recordMilestone)
 			})
 		})
 	})
@@ -612,6 +614,9 @@ func (x *API) award(w http.ResponseWriter, r *http.Request) {
 	if d.BLCopy != nil {
 		out["blCopy"] = toDoc(d.BLCopy)
 	}
+	if tl, err := x.app.TenderTimeline(r.Context(), userOf(r), idParam(r)); err == nil && tl != nil {
+		out["milestones"] = toTimeline(tl)
+	}
 	ok(w, out)
 }
 
@@ -660,4 +665,63 @@ func (x *API) signedFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`inline; filename="%s"`, strings.ReplaceAll(d.Filename, `"`, "")))
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Write(data)
+}
+
+// ---------- Shipment milestones ----------
+
+type milestoneJSON struct {
+	Kind      string     `json:"kind"`
+	Seq       int        `json:"seq"`
+	Label     string     `json:"label"`
+	Short     string     `json:"short"`
+	Help      string     `json:"help"`
+	Done      bool       `json:"done"`
+	Next      bool       `json:"next"`
+	At        *time.Time `json:"at,omitempty"`
+	Reference string     `json:"reference,omitempty"`
+	Note      string     `json:"note,omitempty"`
+}
+
+func toTimeline(t *app.Timeline) []milestoneJSON {
+	out := make([]milestoneJSON, 0, len(t.Steps))
+	for _, m := range t.Steps {
+		out = append(out, milestoneJSON{string(m.Kind), m.Seq, m.Label, m.Short, m.Help, m.Done, m.Next, m.At, m.Reference, m.Note})
+	}
+	return out
+}
+
+func (x *API) milestones(w http.ResponseWriter, r *http.Request) {
+	tl, err := x.app.TenderTimeline(r.Context(), userOf(r), idParam(r))
+	if err != nil {
+		x.err(w, err)
+		return
+	}
+	if tl == nil {
+		fail(w, http.StatusConflict, "Milestones start once the container is awarded.")
+		return
+	}
+	ok(w, toTimeline(tl))
+}
+
+func (x *API) recordMilestone(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Kind      string
+		At        *time.Time
+		Reference string
+		Note      string
+	}
+	if err := decode(r, &in); err != nil {
+		x.err(w, err)
+		return
+	}
+	mi := app.MilestoneInput{TenderID: idParam(r), Kind: domain.MilestoneKind(in.Kind), Reference: in.Reference, Note: in.Note}
+	if in.At != nil {
+		mi.At = *in.At
+	}
+	tl, err := x.app.RecordMilestone(r.Context(), userOf(r), mi)
+	if err != nil {
+		x.err(w, err)
+		return
+	}
+	ok(w, toTimeline(tl))
 }

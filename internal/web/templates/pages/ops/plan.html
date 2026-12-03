@@ -117,7 +117,9 @@
         <div><span>Chargeable</span><b>{{n1 .WM}} <small>W/M</small></b></div>
         <div><span>Weight</span><b>{{thousands .Kg}} <small>kg</small></b></div>
         <div><span>Margin</span><b class="{{if gt .Margin 0.0}}green{{else}}red{{end}}">{{usdSigned .Margin}}</b></div>
+        <div><span>vs co-load</span><b class="{{if ge .Econ.SavingVsCoload 0.0}}green{{else}}red{{end}}">{{if ge .Econ.SavingVsCoload 0.0}}saves {{usdSigned .Econ.SavingVsCoload}}{{else}}costs {{usdSigned (mul .Econ.SavingVsCoload -1.0)}} more{{end}}</b></div>
       </div>
+      <p class="econ-reason {{if .Econ.Pool}}green{{else}}amber{{end}}">{{if .Econ.Pool}}Pool.{{else}}Co-load.{{end}} {{.Econ.Reason}}</p>
       {{range .RejGroups}}<div class="notloaded"><b>Won't load · {{.Why}}:</b> {{range $j, $l := .Lots}}{{if $j}}, {{end}}{{$l.Name}}{{end}}</div>{{end}}
     </div>
     {{end}}
@@ -327,14 +329,24 @@
     </form>
 
     <h3 style="margin:18px 0 8px">Loading and money</h3>
+    {{if .User.IsAdmin}}
     <form method="post" action="/ops/lanes/{{$s.Lane.ID}}/money" data-keep-scroll>{{template "csrf" $.CSRF}}
       <div class="field"><label>Usable space (stowage): <b data-range-out>{{printf "%.0f" (mul $p.Stowage 100)}}%</b></label><input name="eff" type="range" min="70" max="95" step="1" value="{{printf "%.0f" (mul $p.Stowage 100)}}" style="width:100%;accent-color:var(--brand)"><div class="help">Applies to every lane.</div></div>
       <div class="grid cols-2" style="gap:10px">
-        <div class="field"><label for="m-s">Selling price per W/M (USD)</label><input id="m-s" name="sell" type="number" step="1" value="{{printf "%g" $p.Sell}}"><div class="help">Also the estimate factories see.</div></div>
+        <div class="field"><label for="m-s">Selling price per W/M (USD)</label><input id="m-s" name="sell" type="number" step="1" value="{{printf "%g" $p.Sell}}"><div class="help">Also the cost cap factories are quoted.</div></div>
         <div class="field"><label for="m-h">Handling cost per W/M (USD)</label><input id="m-h" name="hand" type="number" step="1" value="{{printf "%g" $p.Handling}}"></div>
       </div>
       <div class="row end"><button class="btn primary">Save</button></div>
     </form>
+    {{else}}
+    <div data-money-readonly>
+      <div class="kv"><span>Usable space (stowage, all lanes)</span><span>{{printf "%.0f" (mul $p.Stowage 100)}}%</span></div>
+      <div class="kv"><span>Selling price per W/M (factories' cost cap)</span><span>USD {{printf "%g" $p.Sell}}</span></div>
+      <div class="kv"><span>Handling cost per W/M</span><span>USD {{printf "%g" $p.Handling}}</span></div>
+      <div class="kv"><span>Co-load partner rate per W/M</span><span>USD {{printf "%g" $p.ColoadRate}}</span></div>
+      <p class="muted small" style="margin:8px 0 0">Only Eimsky admins can change these, because they set what factories are quoted.</p>
+    </div>
+    {{end}}
   </div>
   <div class="d-foot"><button type="button" class="btn" data-close>Close</button></div>
 </dialog>

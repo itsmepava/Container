@@ -63,7 +63,7 @@ export default function SignIn() {
           <>
             <H1>Bid on full containers</H1>
             <Body muted>Get a push notification for every new FCL tender on your lanes. Bid in minutes; prices stay sealed.</Body>
-            <Field label="Mobile number" value={phone} onChangeText={setPhone} placeholder="+94 77 123 4567" keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" autoFocus returnKeyType="next" onSubmitEditing={sendCode} testID="phone" />
+            <Field label="Mobile number" value={phone} onChangeText={setPhone} placeholder="077 123 4567 or +86 138 0013 8000" help="Outside Sri Lanka? Add your country code, e.g. +86 or +91." keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" autoFocus returnKeyType="next" onSubmitEditing={sendCode} testID="phone" />
             {error ? <Banner tone="red" text={error} /> : null}
             <Button title="Send code" onPress={sendCode} loading={busy} disabled={phone.replace(/\D/g, '').length < 9} testID="send-code" />
             <Body small muted>We'll text you a 6-digit code. Standard SMS rates may apply.</Body>

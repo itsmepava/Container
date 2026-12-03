@@ -87,7 +87,11 @@ func (a *App) RemoveLaneOption(ctx context.Context, actor *User, id int64) (int6
 // SavePlannerMoney saves the planner's "Loading and money" panel: the
 // stowage factor (all lanes), and the lane's selling price and handling
 // cost per W/M. The selling price is also the estimate factories see.
+// Only admins may change them: they set what factories are quoted.
 func (a *App) SavePlannerMoney(ctx context.Context, actor *User, laneID int64, stowagePct, sell, handling float64) error {
+	if !actor.IsAdmin() {
+		return ErrAdminOnly
+	}
 	if stowagePct < 70 || stowagePct > 95 {
 		return Errf("Usable space must be between 70%% and 95%%.")
 	}

@@ -37,3 +37,49 @@
 {{define "empty"}}
 <div class="empty"><h3>{{.Title}}</h3><p>{{.Body}}</p>{{if .Href}}<a class="btn primary" href="{{.Href}}">{{.Action}}</a>{{end}}</div>
 {{end}}
+
+{{/* Pager for long lists. Args: dict "P" app.Paged "Path" .Path "Query" .Query */}}
+{{define "pager"}}{{$p := .P}}{{if gt $p.Total 0}}
+<nav class="pager" aria-label="Pages">
+  <span class="muted small">{{$p.From}}–{{$p.To}} of {{$p.Total}}</span>
+  {{if gt $p.Pages 1}}
+  <span class="row" style="gap:6px">
+    {{if $p.HasPrev}}<a class="btn sm" href="{{pageURL .Path .Query $p.Prev}}" rel="prev">‹ Previous</a>{{else}}<span class="btn sm disabled" aria-disabled="true">‹ Previous</span>{{end}}
+    <span class="small muted">Page {{$p.Page}} of {{$p.Pages}}</span>
+    {{if $p.HasNext}}<a class="btn sm" href="{{pageURL .Path .Query $p.Next}}" rel="next">Next ›</a>{{else}}<span class="btn sm disabled" aria-disabled="true">Next ›</span>{{end}}
+  </span>
+  {{end}}
+</nav>
+{{end}}{{end}}
+
+{{/* Shipment milestone timeline. Args: dict "T" *app.Timeline "Action" (form URL, "" = read only) "CSRF" "Now" (time) "Staff" bool */}}
+{{define "timeline"}}{{$t := .T}}
+<section class="card" id="shipment" data-tour="shipment">
+  <div class="card-head"><h3>Shipment after B/L</h3><span class="muted small">{{$t.DoneCount}} of {{len $t.Steps}} milestones</span></div>
+  <div class="meter slim" style="margin-bottom:12px"><span style="width:{{pctw (mul (div (float $t.DoneCount) (float (len $t.Steps))) 100)}}"></span></div>
+  <ol class="ms-list">
+    {{range $t.Steps}}
+    <li class="ms {{if .Done}}done{{else if .Next}}next{{end}}">
+      <span class="ms-dot">{{if .Done}}✓{{else}}{{.Seq}}{{end}}</span>
+      <div class="ms-body">
+        <b>{{.Label}}</b>
+        {{if .Done}}<div class="small">{{dtp .At}}{{with .Reference}} · <span class="mono">{{.}}</span>{{end}}{{with .By}} <span class="faint">· {{.}}</span>{{end}}</div>{{with .Note}}<div class="small muted">{{.}}</div>{{end}}
+        {{else if .Next}}<div class="small muted">{{.Help}}</div>{{end}}
+      </div>
+    </li>
+    {{end}}
+  </ol>
+  {{if and .Action $t.Next}}{{$n := $t.Next}}
+  <form method="post" action="{{.Action}}" class="ms-form" data-keep-scroll>{{template "csrf" .CSRF}}
+    <input type="hidden" name="kind" value="{{$n.Kind}}">
+    <div class="eyebrow green" style="margin-bottom:6px">{{if .Staff}}Record on the forwarder's behalf{{else}}Next step{{end}}: {{$n.Short}}</div>
+    <div class="grid cols-2" style="gap:10px">
+      <div class="field"><label for="ms-at">When</label><input id="ms-at" name="at" type="datetime-local" value="{{local .Now}}" max="{{local .Now}}"></div>
+      <div class="field"><label for="ms-ref">Reference <span class="faint">(optional)</span></label><input id="ms-ref" name="reference" maxlength="80" placeholder="{{if eq (printf "%s" $n.Kind) "customs_boi_cleared"}}CUSDEC / BOI no.{{else if eq (printf "%s" $n.Kind) "vessel_departed"}}B/L no.{{else}}Gate-in or receipt no.{{end}}"></div>
+    </div>
+    <div class="field"><label for="ms-note">Note <span class="faint">(optional)</span></label><input id="ms-note" name="note" maxlength="500"></div>
+    <button class="btn primary">Mark “{{$n.Short}}” done</button>
+  </form>
+  {{else if $t.Complete}}<p class="small green" style="margin:8px 0 0">All milestones recorded: cargo is ready for pickup.</p>{{end}}
+</section>
+{{end}}

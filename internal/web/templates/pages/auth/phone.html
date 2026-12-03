@@ -13,7 +13,7 @@
 {{else}}
 <form method="post" action="/b/login" novalidate>
   <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" value="{{$d.Phone}}" placeholder="077 123 4567" autocomplete="tel" required autofocus>
-    <div class="help">We text you a one-time code. New forwarders can register after signing in.</div></div>
+    <div class="help">Sri Lankan numbers as 077 123 4567. Outside Sri Lanka, add the country code: +86 138 0013 8000, +91 98765 43210. We text you a one-time code.</div></div>
   <button class="btn primary block lg" type="submit">Send code</button>
 </form>
 {{if .Dev}}

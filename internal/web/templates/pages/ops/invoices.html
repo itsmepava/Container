@@ -3,7 +3,7 @@
 <div class="grid cols-3" style="margin-bottom:18px">
   <div class="card stat"><div class="label">Outstanding</div><div class="value">USD {{money .D.Due}}</div></div>
   <div class="card stat"><div class="label">Paid</div><div class="value">USD {{money .D.Paid}}</div></div>
-  <div class="card stat"><div class="label">Invoices</div><div class="value">{{len .D.Invoices}}</div></div>
+  <div class="card stat"><div class="label">Invoices</div><div class="value">{{.D.Pager.Total}}</div></div>
 </div>
 <div class="tabs">
   <a href="/ops/invoices" class="{{if eq .D.Status ""}}on{{end}}">All</a>
@@ -24,4 +24,5 @@
 </table></div>
 {{else}}{{template "empty" (dict "Title" "No invoices" "Body" "Invoices appear after awards, once documents are in.")}}{{end}}
 </div>
+{{template "pager" (dict "P" .D.Pager "Path" .Path "Query" .Query)}}
 {{end}}

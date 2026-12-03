@@ -11,10 +11,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/itsmepava/container/internal/config"
+	"github.com/itsmepava/container/internal/domain"
 	"math/big"
 	"net/http"
 	"net/mail"
-	"regexp"
 	"strings"
 	"time"
 
@@ -70,27 +71,14 @@ func NormalizeEmail(e string) (string, error) {
 	return e, nil
 }
 
-var phoneDigits = regexp.MustCompile(`\D`)
-
-// NormalizePhone turns local Sri Lankan numbers into +94 format and keeps
-// other international numbers as + and digits.
+// NormalizePhone returns a phone number in +E.164 form; see domain.NormalizePhone.
 func NormalizePhone(p string) (string, error) {
-	p = strings.TrimSpace(p)
-	plus := strings.HasPrefix(p, "+")
-	d := phoneDigits.ReplaceAllString(p, "")
-	switch {
-	case plus:
-	case strings.HasPrefix(d, "00"):
-		d = d[2:]
-	case strings.HasPrefix(d, "0") && len(d) == 10:
-		d = "94" + d[1:]
-	case len(d) == 9:
-		d = "94" + d
+	n, err := domain.NormalizePhone(p)
+	if err != nil {
+		msg := err.Error()
+		return "", Errf("%s.", strings.ToUpper(msg[:1])+msg[1:])
 	}
-	if len(d) < 9 || len(d) > 15 {
-		return "", Errf("Enter a mobile number like +94 77 123 4567.")
-	}
-	return "+" + d, nil
+	return n, nil
 }
 
 // dummyHash makes failed logins for unknown emails take as long as real ones.
@@ -502,14 +490,9 @@ func (a *App) defaultSMS(ctx context.Context, to, msg string) error {
 		a.Log.Info("SMS (no provider configured)", "to", to, "message", msg)
 		return nil
 	}
-	body, _ := json.Marshal(map[string]string{"to": to, "message": msg})
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, a.Cfg.SMSWebhookURL, bytes.NewReader(body))
+	req, err := buildSMSRequest(ctx, a.Cfg, to, msg)
 	if err != nil {
 		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if a.Cfg.SMSWebhookToken != "" {
-		req.Header.Set("Authorization", "Bearer "+a.Cfg.SMSWebhookToken)
 	}
 	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
@@ -520,4 +503,49 @@ func (a *App) defaultSMS(ctx context.Context, to, msg string) error {
 		return fmt.Errorf("sms webhook returned %s", resp.Status)
 	}
 	return nil
+}
+
+// buildSMSRequest builds the webhook POST from config alone, so a local
+// gateway (Notify.lk, Dialog, an adapter) plugs in through env vars.
+func buildSMSRequest(ctx context.Context, cfg config.Config, to, msg string) (*http.Request, error) {
+	if cfg.SMSStripPlus {
+		to = strings.TrimPrefix(to, "+")
+	}
+	toField, msgField := cfg.SMSToField, cfg.SMSMessageField
+	if toField == "" {
+		toField = "to"
+	}
+	if msgField == "" {
+		msgField = "message"
+	}
+	fields := map[string]string{}
+	for k, v := range cfg.SMSExtraFields {
+		fields[k] = v
+	}
+	fields[toField], fields[msgField] = to, msg
+	body, _ := json.Marshal(fields)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.SMSWebhookURL, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range cfg.SMSWebhookHeaders {
+		req.Header.Set(k, v)
+	}
+	if cfg.SMSWebhookToken != "" {
+		header := cfg.SMSWebhookAuthHeader
+		if header == "" {
+			header = "Authorization"
+		}
+		scheme := cfg.SMSWebhookAuthScheme
+		if scheme == "" && strings.EqualFold(header, "Authorization") {
+			scheme = "Bearer"
+		}
+		value := cfg.SMSWebhookToken
+		if scheme != "" && !strings.EqualFold(scheme, "none") {
+			value = scheme + " " + value
+		}
+		req.Header.Set(header, value)
+	}
+	return req, nil
 }

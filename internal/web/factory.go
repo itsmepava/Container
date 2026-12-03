@@ -307,6 +307,7 @@ func (s *Server) bookingsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 type bookingData struct {
+	Timeline   *app.Timeline // post-B/L milestones once the container is awarded
 	B          *app.Booking
 	Steps      []app.Step
 	Docs       []app.DocReq
@@ -345,6 +346,7 @@ func (s *Server) bookingPage(w http.ResponseWriter, r *http.Request) {
 	d.Docs, _ = s.app.BookingDocReqs(ctx, b)
 	d.Invoice, _ = s.app.InvoiceForBooking(ctx, u, b.ID)
 	d.Move = s.app.PendingMoveFor(ctx, b.ID)
+	d.Timeline, _ = s.app.ContainerTimeline(ctx, b.ContainerID)
 	if d.Move != nil && d.Move.ToSailingID != 0 {
 		d.ToSailing, _ = s.app.SailingByID(ctx, d.Move.ToSailingID)
 	}
@@ -478,20 +480,18 @@ func (s *Server) invoicePDF(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) factoryInvoices(w http.ResponseWriter, r *http.Request) {
-	vs, err := s.app.Invoices(r.Context(), userOf(r).CompanyID, "")
+	cid := userOf(r).CompanyID
+	pg, err := s.app.InvoicesPage(r.Context(), cid, "", pageParam(r), 0)
 	if err != nil {
 		s.fail(w, r, err, "")
 		return
 	}
-	var due, paid int64
-	for _, v := range vs {
-		if v.Status == "paid" {
-			paid += v.TotalCents
-		} else if v.Status == "issued" {
-			due += v.TotalCents
-		}
+	due, paid, _, err := s.app.InvoiceTotals(r.Context(), cid)
+	if err != nil {
+		s.fail(w, r, err, "")
+		return
 	}
-	s.render(w, r, "factory/invoices", s.page(r, "Invoices", map[string]any{"Invoices": vs, "Due": due, "Paid": paid}))
+	s.render(w, r, "factory/invoices", s.page(r, "Invoices", map[string]any{"Invoices": pg.Items, "Pager": pg, "Due": due, "Paid": paid}))
 }
 
 // ---------- Team ----------
@@ -620,19 +620,9 @@ func (s *Server) factoryHome(w http.ResponseWriter, r *http.Request) {
 	if len(d.Active) > 5 {
 		d.Active = d.Active[:5]
 	}
-	if inv, err := s.app.Invoices(ctx, u.CompanyID, ""); err == nil {
-		for _, i := range inv {
-			if i.Status == "paid" {
-				d.PaidCents += i.TotalCents
-			} else {
-				d.Outstanding += i.TotalCents
-				d.OpenInv++
-			}
-		}
-		if len(inv) > 4 {
-			inv = inv[:4]
-		}
-		d.Invoices = inv
+	d.Outstanding, d.PaidCents, d.OpenInv, _ = s.app.InvoiceTotals(ctx, u.CompanyID)
+	if pg, err := s.app.InvoicesPage(ctx, u.CompanyID, "", 1, 4); err == nil {
+		d.Invoices = pg.Items
 	}
 	d.ActiveCBM = domain.Round(d.ActiveCBM, 2)
 	s.render(w, r, "factory/home", s.page(r, "Home", d))

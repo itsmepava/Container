@@ -629,12 +629,29 @@ func (a *App) Progress(ctx context.Context, b *Booking) []Step {
 func fmtTime(t time.Time) string { return t.In(domain.Colombo).Format("Mon 2 Jan 15:04") }
 
 // SearchBookings lists bookings for staff with optional text and status filters.
-func (a *App) SearchBookings(ctx context.Context, q, status string, sailingID int64, limit int) ([]*Booking, error) {
-	q = strings.TrimSpace(q)
-	bs, err := a.queryBookings(ctx, a.DB, `($1='' OR b.ref ILIKE '%'||$1||'%' OR c.name ILIKE '%'||$1||'%')
+const bookingSearchWhere = `($1='' OR b.ref ILIKE '%'||$1||'%' OR c.name ILIKE '%'||$1||'%')
 		AND ($2='' OR b.status=$2 OR ($2='unplaced' AND b.status='booked' AND b.mode='pool' AND b.container_id IS NULL) OR ($2='coload' AND b.mode='coload' AND b.status='booked'))
-		AND ($3=0 OR b.sailing_id=$3)
-		ORDER BY b.created_at DESC LIMIT $4`, q, status, sailingID, limit)
+		AND ($3=0 OR b.sailing_id=$3)`
+
+// SearchBookingsPage returns one page of bookings matching a search, newest first.
+func (a *App) SearchBookingsPage(ctx context.Context, q, status string, sailingID int64, page, size int) (Paged[*Booking], error) {
+	p := newPaged[*Booking](page, size)
+	q = strings.TrimSpace(q)
+	if err := a.DB.QueryRow(ctx, `SELECT count(*) FROM bookings b JOIN companies c ON c.id=b.company_id WHERE `+bookingSearchWhere, q, status, sailingID).Scan(&p.Total); err != nil {
+		return p, err
+	}
+	bs, err := a.searchBookings(ctx, q, status, sailingID, p.Size, p.offset())
+	p.Items = bs
+	return p, err
+}
+
+// SearchBookings returns up to limit bookings matching a search, newest first.
+func (a *App) SearchBookings(ctx context.Context, q, status string, sailingID int64, limit int) ([]*Booking, error) {
+	return a.searchBookings(ctx, strings.TrimSpace(q), status, sailingID, limit, 0)
+}
+
+func (a *App) searchBookings(ctx context.Context, q, status string, sailingID int64, limit, offset int) ([]*Booking, error) {
+	bs, err := a.queryBookings(ctx, a.DB, bookingSearchWhere+` ORDER BY b.created_at DESC, b.id DESC LIMIT $4 OFFSET $5`, q, status, sailingID, limit, offset)
 	if err != nil {
 		return nil, err
 	}

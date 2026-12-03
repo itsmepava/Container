@@ -38,6 +38,7 @@ func (s *Server) bidderRoutes(r chi.Router) {
 		r.Post("/tenders/{id}/withdraw", s.bidderWithdraw)
 		r.Get("/tenders/{id}/award", s.bidderAward)
 		r.Post("/tenders/{id}/documents", s.bidderTenderDoc)
+		r.Post("/tenders/{id}/milestones", s.bidderMilestone)
 	})
 }
 
@@ -334,4 +335,29 @@ func (s *Server) readUploadForm(r *http.Request) ([]byte, string, string, error)
 		return nil, "", "", app.Errf("Only PDF, JPG or PNG files are accepted.")
 	}
 	return data, ct, hdr.Filename, nil
+}
+
+// bidderMilestone records the next post-B/L milestone for a won container.
+func (s *Server) bidderMilestone(w http.ResponseWriter, r *http.Request) {
+	id := idParam(r, "id")
+	back := fmt.Sprintf("/b/tenders/%d/award#shipment", id)
+	if err := s.recordMilestone(r, id); err != nil {
+		s.fail(w, r, err, back)
+		return
+	}
+	s.done(w, r, "Milestone recorded. The factories in this container have been told.", back)
+}
+
+// recordMilestone reads the milestone form (kind, at, reference, note) and records it.
+func (s *Server) recordMilestone(r *http.Request, tenderID int64) error {
+	in := app.MilestoneInput{TenderID: tenderID, Kind: domain.MilestoneKind(r.FormValue("kind")), Reference: r.FormValue("reference"), Note: r.FormValue("note")}
+	if v := strings.TrimSpace(r.FormValue("at")); v != "" {
+		t, err := time.ParseInLocation("2006-01-02T15:04", v, domain.Colombo)
+		if err != nil {
+			return app.Errf("Enter the date and time it happened.")
+		}
+		in.At = t
+	}
+	_, err := s.app.RecordMilestone(r.Context(), userOf(r), in)
+	return err
 }

@@ -31,4 +31,5 @@
 {{template "empty" (dict "Title" "No bookings match" "Body" "Try another search or tab.")}}
 {{end}}
 </div>
+{{template "pager" (dict "P" .D.Pager "Path" .Path "Query" .Query)}}
 {{end}}

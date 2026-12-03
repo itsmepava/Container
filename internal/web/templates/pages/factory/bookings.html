@@ -29,6 +29,7 @@
     <td class="small">
       {{if eq $b.Status "held"}}<span class="amber">Confirm within <span data-timer="{{isop $b.HoldExpiresAt}}">–</span></span>
       {{else if .Missing}}<span class="amber">Upload {{docNames .Missing}}</span> <span class="faint">· cut-off in <span data-countdown="{{iso $b.Sailing.CFSCutoff}}"></span></span>
+      {{else if .Ship}}{{template "ship-line" .Ship}}
       {{else}}{{$done := true}}{{range .Steps}}{{if .Active}}{{$done = false}}{{.Now}}{{end}}{{end}}{{if $done}}<span class="green">Complete</span>{{end}}{{end}}
     </td>
     <td class="right">{{if $b.Priced}}<b class="mono">{{moneyP $b.TotalCents}}</b>{{else}}<span class="muted mono">≤ {{moneyShort $b.CapCents}}</span>{{end}}</td>

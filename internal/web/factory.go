@@ -267,6 +267,31 @@ type bookingRow struct {
 	B       *app.Booking
 	Steps   []app.Step
 	Missing []string
+	Ship    *app.ShipProgress // post-B/L milestones once the container is awarded
+}
+
+// shipFor loads the milestone summary of each booking's container.
+func (s *Server) shipFor(r *http.Request, bs []*app.Booking) map[int64]*app.ShipProgress {
+	var ids []int64
+	for _, b := range bs {
+		if b.ContainerID != 0 {
+			ids = append(ids, b.ContainerID)
+		}
+	}
+	m, _ := s.app.ShipmentProgress(r.Context(), ids)
+	if m == nil {
+		m = map[int64]*app.ShipProgress{}
+	}
+	return m
+}
+
+// inTransit: an awarded shipment stays active until its cargo is ready for
+// pickup; one without milestones (co-load) until the vessel arrives.
+func (s *Server) inTransit(b *app.Booking, sp *app.ShipProgress) bool {
+	if sp != nil {
+		return !sp.Complete()
+	}
+	return !b.Priced() || b.Sailing.Vessel() == nil || b.Sailing.Vessel().ETA.After(s.app.Now())
 }
 
 type bookingsData struct {
@@ -290,6 +315,7 @@ func (s *Server) bookingsPage(w http.ResponseWriter, r *http.Request) {
 	if c, err := s.app.CompanyByID(r.Context(), u.CompanyID); err == nil {
 		d.Note = c.StatusNote
 	}
+	ship := s.shipFor(r, bs)
 	for _, b := range bs {
 		active := b.Status == "booked" || (b.Status == "held" && b.Active(s.app.Now()))
 		var invoiced bool
@@ -297,11 +323,12 @@ func (s *Server) bookingsPage(w http.ResponseWriter, r *http.Request) {
 			_, err := s.app.InvoiceForBooking(r.Context(), u, b.ID)
 			invoiced = err == nil
 		}
-		past := !active || invoiced && b.Sailing.Vessel() != nil && b.Sailing.Vessel().ETA.Before(s.app.Now())
+		sp := ship[b.ContainerID]
+		past := !active || invoiced && !s.inTransit(b, sp)
 		if (tab == "past") != past {
 			continue
 		}
-		d.Rows = append(d.Rows, bookingRow{B: b, Steps: s.app.Progress(r.Context(), b), Missing: missing[b.ID]})
+		d.Rows = append(d.Rows, bookingRow{B: b, Steps: s.app.Progress(r.Context(), b), Missing: missing[b.ID], Ship: sp})
 	}
 	s.render(w, r, "factory/bookings", s.page(r, "My bookings", d))
 }
@@ -579,6 +606,7 @@ func (s *Server) factoryHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	missing, _ := s.app.MissingDocs(ctx, bs)
+	ship := s.shipFor(r, bs)
 	for _, b := range bs {
 		switch {
 		case b.Status == "held" && b.Active(s.app.Now()):
@@ -601,8 +629,8 @@ func (s *Server) factoryHome(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if b.Status == "booked" || (b.Status == "held" && b.Active(s.app.Now())) {
-			if !b.Priced() || b.Sailing.Vessel() == nil || b.Sailing.Vessel().ETA.After(s.app.Now()) {
-				d.Active = append(d.Active, bookingRow{B: b, Steps: s.app.Progress(ctx, b), Missing: missing[b.ID]})
+			if sp := ship[b.ContainerID]; s.inTransit(b, sp) {
+				d.Active = append(d.Active, bookingRow{B: b, Steps: s.app.Progress(ctx, b), Missing: missing[b.ID], Ship: sp})
 				d.ActiveCount++
 				d.ActiveCBM += b.CBM
 			}

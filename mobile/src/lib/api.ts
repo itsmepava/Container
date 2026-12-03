@@ -182,7 +182,11 @@ export type Tender = {
   result: '' | 'won' | 'lost';
   wonAmount?: number;
   originCfs: string;
+  shipment?: ShipmentSummary;
 };
+
+/** Milestone summary on a won container: done of total, the latest step and the next one. */
+export type ShipmentSummary = { done: number; total: number; latest: string; next: string; at: string | null };
 
 export type Doc = { id: number; kind: string; label: string; filename: string; size: string; uploadedAt: string; deleted: boolean };
 

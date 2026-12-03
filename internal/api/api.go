@@ -262,6 +262,15 @@ type tenderJSON struct {
 	Result     string        `json:"result"`
 	Won        *float64      `json:"wonAmount,omitempty"`
 	OriginCFS  string        `json:"originCfs"`
+	Shipment   *shipJSON     `json:"shipment,omitempty"` // milestone summary on won containers
+}
+
+type shipJSON struct {
+	Done   int        `json:"done"`
+	Total  int        `json:"total"`
+	Latest string     `json:"latest"`
+	Next   string     `json:"next"`
+	At     *time.Time `json:"at"`
 }
 
 func (x *API) toTender(ft *app.ForwarderTender, full bool) tenderJSON {
@@ -544,9 +553,20 @@ func (x *API) tenders(w http.ResponseWriter, r *http.Request) {
 		x.err(w, err)
 		return
 	}
+	var won []int64
+	for _, t := range ts {
+		if t.Result == "won" {
+			won = append(won, t.ContainerID)
+		}
+	}
+	ship, _ := x.app.ShipmentProgress(r.Context(), won)
 	out := []tenderJSON{}
 	for _, t := range ts {
-		out = append(out, x.toTender(t, false))
+		j := x.toTender(t, false)
+		if p := ship[t.ContainerID]; p != nil && t.Result == "won" {
+			j.Shipment = &shipJSON{Done: p.Done, Total: p.Total, Latest: p.LatestLabel(), Next: p.NextLabel(), At: p.At}
+		}
+		out = append(out, j)
 	}
 	ok(w, out)
 }

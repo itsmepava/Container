@@ -22,6 +22,7 @@
       <div><b>{{printf "%.1f" (div .Kg 1000)}} t</b><span>weight</span></div>
       <div><b>{{.Lots}}</b><span>lots</span></div>
     </div>
+    {{if eq .Result "won"}}{{with index $d.Ship .ContainerID}}<div class="ship-card">{{template "ship-track" .}}<div class="small">{{if .Complete}}<span class="green">All milestones recorded</span>{{else}}<span class="muted">{{.LatestLabel}} ·</span> <b>Next: {{.NextLabel}}</b>{{end}}</div></div>{{end}}{{end}}
     <div class="row between small">
       <span class="muted">{{.CategoryLabel}}</span>
       {{if $open}}<span class="amber">Closes in <span data-countdown="{{iso .ClosesAt}}">{{until .ClosesAt}}</span></span>{{else if .MyBid}}<span class="muted">Your bid USD {{moneyShort .MyBid.AmountCents}}</span>{{end}}

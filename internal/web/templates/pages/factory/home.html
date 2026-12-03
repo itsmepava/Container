@@ -47,8 +47,12 @@
         <li>
           <a class="ship" href="/f/bookings/{{$b.ID}}">
             <div class="row between" style="flex-wrap:nowrap"><span><b class="mono">{{$b.Ref}}</b> <span class="muted">· {{$b.Sailing.Lane.Short}} · {{$b.Sailing.Label}}</span></span><span class="num"><b>{{n2 $b.CBM}}</b> <span class="muted small">CBM</span></span></div>
+            {{if .Ship}}{{template "ship-track" .Ship}}
+            <div class="small muted"><b class="ink">{{if .Ship.Complete}}Ready for pickup{{else}}On its way: {{.Ship.LatestLabel}}{{end}}</b>{{if .Ship.At}} · {{dtp .Ship.At}}{{end}}{{with .Ship.NextLabel}} · next: {{.}}{{end}}</div>
+            {{else}}
             <div class="mini-track">{{range .Steps}}<span class="{{if .Done}}done{{else if .Active}}now{{end}}" title="{{.Title}}"></span>{{end}}</div>
             <div class="small muted">{{$done := true}}{{range .Steps}}{{if .Active}}{{$done = false}}<b class="ink">{{.Title}}:</b> {{.Now}}{{end}}{{end}}{{if $done}}Complete{{end}}{{if $b.Priced}} · final cost USD {{moneyP $b.TotalCents}}{{else}} · up to USD {{moneyShort $b.CapCents}}{{end}}</div>
+            {{end}}
           </a>
         </li>
         {{end}}

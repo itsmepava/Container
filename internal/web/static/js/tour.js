@@ -22,7 +22,7 @@
       { title: "Welcome to Eimsky", body: "Eimsky pools your LCL raw-material imports with other factories into full containers. You pay your share of one box, and never more than the estimate you see when you book." },
       { at: "nav:/f/home", title: "Your home page", body: "What needs doing (documents, holds to confirm, move requests) and how each shipment is going." },
       { at: "nav:/f/book", title: "1 · Book space", body: "Pick the lane and sailing week, then add your cargo: HS code, number of cartons or rolls, size in centimetres and kg each. You see the space left and your capped cost as you type." },
-      { at: "nav:/f/bookings", title: "2 · Upload documents and follow progress", body: "Each booking shows any documents needed (an import licence for some cargo; a commercial invoice is optional) and a tracker: booked, FCL finalized, bids closed, awarded, invoiced. You get emails at each step." },
+      { at: "nav:/f/bookings", title: "2 · Upload documents and follow progress", body: "Each booking shows any documents needed (an import licence for some cargo; a commercial invoice is optional) and a tracker: booked, FCL finalized, bids closed, awarded, invoiced, then the shipment's milestones until your cargo is ready for pickup. You get emails at each step." },
       { at: "nav:/f/invoices", title: "3 · Invoices", body: "Once a forwarder wins your box and your documents are complete, your invoice appears here as a PDF." },
       factoryAdmin ? { at: "nav:/f/team", title: "Your team", body: "Invite colleagues so they can book and upload documents for your factory." } : null,
       { at: "help", title: "Help is always here", body: "Click this button on any page for a quick tour of that page." }
@@ -40,7 +40,7 @@
     ],
     bidder: [
       { title: "Welcome to the Eimsky bidder portal", body: "Eimsky fills full containers with many factories' cargo. You bid to carry the whole box, and the same account works in the Eimsky mobile app." },
-      { at: "nav:/b/tenders", title: "Tenders", body: "Open tenders on your lanes, your bids and the containers you've won. Each bid is sealed: nobody sees anyone else's price." },
+      { at: "nav:/b/tenders", title: "Tenders", body: "Open tenders on your lanes, your bids and the containers you've won. Each bid is sealed: nobody sees anyone else's price. On a container you've won, record its milestones from CFS gate-in to ready for pickup." },
       { at: "nav:/b/profile", title: "Company profile", body: "Your details, the lanes you serve and your registration documents. New forwarders send their registration to Eimsky from here." },
       { at: "help", title: "Help is always here", body: "Click this button for a quick tour of the page you're on." }
     ],
@@ -62,7 +62,8 @@
     "factory/booking": [
       { at: "bk-track", title: "Where your cargo is", body: "Booked, FCL finalized, bids closed, awarded, invoiced. Each step also comes by email." },
       { at: "bk-docs", title: "Documents", body: "Upload these before the CFS cut-off. PDF, JPG or PNG. They're encrypted and shared only with the forwarder who wins your box." },
-      { at: "bk-cost", title: "Your cost", body: "Your share of the winning bid plus the Eimsky fee, never above this estimate." }
+      { at: "bk-cost", title: "Your cost", body: "Your share of the winning bid plus the Eimsky fee, never above this estimate." },
+      { opt: true, at: "shipment", title: "After the B/L", body: "Once a forwarder wins your box, they record each step here: CFS gate-in, departure, arrival in Colombo, CUSDEC/BOI clearance and ready for pickup. You get an email when the ship leaves, arrives and when your cargo can be collected." }
     ],
     "ops/pools": [
       { at: "pools-attention", title: "Needs attention", body: "What to act on now, most urgent first: tenders to award, plans about to lock, missing documents." },
@@ -85,7 +86,14 @@
     "ops/tender": [
       { at: "t-bids", title: "Sealed bids", body: "Bids are ranked. Compliant means all four cost items are included and the requested vessel is used." },
       { at: "t-award", title: "Award", body: "The lowest compliant bid is the automatic pick. Choosing another needs a reason and is blocked if any shipper would pay more than their cap." },
-      { at: "t-split", title: "What each shipper pays", body: "The bid split by W/M, plus the fee: a preview of every invoice before you award." }
+      { at: "t-split", title: "What each shipper pays", body: "The bid split by W/M, plus the fee: a preview of every invoice before you award." },
+      { opt: true, at: "shipment", title: "Shipment after B/L", body: "After award, the winning forwarder records the five milestones. If they send one by email instead, record it here on their behalf. Steps go in order and every factory in the box is told." }
+    ],
+    "ops/booking": [
+      { opt: true, at: "shipment", title: "Shipment after B/L", body: "Where this booking's container is after award: CFS gate-in, departure, arrival, CUSDEC/BOI and ready for pickup." }
+    ],
+    "bidder/award": [
+      { opt: true, at: "shipment", title: "Record each milestone", body: "Mark each step as it happens, with the B/L, CUSDEC or receipt number if you have it. The shippers are notified straight away, so keep it up to date. The same works in the mobile app." }
     ]
   };
 
@@ -168,7 +176,9 @@
     var nb = ui.card.querySelector('[data-t="next"]'); if (nb) nb.focus();
   }
   function start(list, k, then) {
-    list = (list || []).filter(Boolean);
+    // Optional steps point at things only some pages show (e.g. the shipment
+    // timeline once a container is awarded); leave them out when absent.
+    list = (list || []).filter(function (s) { return s && !(s.opt && !document.querySelector('[data-tour="' + s.at + '"]')); });
     if (!list.length) return false;
     if (ui) close(false);
     steps = list; key = k; onEnd = then || null;

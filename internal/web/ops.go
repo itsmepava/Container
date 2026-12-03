@@ -333,7 +333,14 @@ func (s *Server) tendersPage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err, "")
 		return
 	}
-	s.render(w, r, "ops/tenders", s.page(r, "Forwarder bids", map[string]any{"Tenders": ts, "Status": st}))
+	var ids []int64
+	for _, t := range ts {
+		if t.Status == "awarded" {
+			ids = append(ids, t.ContainerID)
+		}
+	}
+	ship, _ := s.app.ShipmentProgress(r.Context(), ids)
+	s.render(w, r, "ops/tenders", s.page(r, "Forwarder bids", map[string]any{"Tenders": ts, "Status": st, "Ship": ship}))
 }
 
 type tenderData struct {

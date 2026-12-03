@@ -235,3 +235,64 @@ func (a *App) RecordMilestone(ctx context.Context, actor *User, in MilestoneInpu
 	}
 	return a.ContainerTimeline(ctx, cid)
 }
+
+// ShipProgress is a one-line summary of an awarded container's milestones,
+// for lists and cards.
+type ShipProgress struct {
+	Done   int
+	Total  int
+	Latest domain.MilestoneKind // "" when nothing is recorded yet
+	At     *time.Time           // when Latest happened
+}
+
+func (p *ShipProgress) Complete() bool { return p.Done >= p.Total }
+
+// Pct is the share of milestones recorded, 0–100.
+func (p *ShipProgress) Pct() float64 { return float64(p.Done) / float64(p.Total) * 100 }
+
+// LatestLabel is the short name of the most recent milestone, or a hint
+// about the first one.
+func (p *ShipProgress) LatestLabel() string {
+	if p.Latest == "" {
+		return "Awaiting cargo at origin CFS"
+	}
+	return p.Latest.Short()
+}
+
+// NextLabel is the short name of the step still to record, or "".
+func (p *ShipProgress) NextLabel() string {
+	if p.Complete() {
+		return ""
+	}
+	return domain.Milestones[p.Done].Short()
+}
+
+// ShipmentProgress summarises the milestones of every awarded container in
+// ids. Containers without an awarded tender are left out of the map.
+func (a *App) ShipmentProgress(ctx context.Context, ids []int64) (map[int64]*ShipProgress, error) {
+	out := map[int64]*ShipProgress{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := a.DB.Query(ctx, `SELECT t.container_id, count(m.id), COALESCE(max(m.seq),0), max(m.occurred_at)
+		FROM tenders t LEFT JOIN shipment_milestones m ON m.container_id=t.container_id
+		WHERE t.status='awarded' AND t.container_id = ANY($1) GROUP BY t.container_id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cid int64
+		var n, seq int
+		var at *time.Time
+		if err := rows.Scan(&cid, &n, &seq, &at); err != nil {
+			return nil, err
+		}
+		p := &ShipProgress{Done: n, Total: len(domain.Milestones), At: at}
+		if seq > 0 {
+			p.Latest = domain.Milestones[seq-1]
+		}
+		out[cid] = p
+	}
+	return out, rows.Err()
+}

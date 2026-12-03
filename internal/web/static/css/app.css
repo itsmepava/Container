@@ -173,7 +173,7 @@ svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .row.end{justify-content:flex-end}
 .spacer{flex:1}
 .sticky{position:sticky;top:72px}
-@media (max-width:1180px){.cols-main{grid-template-columns:minmax(0,1fr)}.sticky{position:static}.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1180px){.cols-main{grid-template-columns:minmax(0,1fr)}.aside-first{order:-1}.sticky{position:static}.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:720px){.cols-2,.cols-3,.cols-4{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- Panels ---------- */
@@ -582,6 +582,10 @@ dialog.wide{max-width:620px}
 
 /* Shipment milestones */
 .ms-list{list-style:none;margin:0;padding:0}
+.ms-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 10px}
+.ms-fields input{min-width:0;width:100%}
+.ship-card{border-top:1px solid var(--line);padding-top:8px;margin:2px 0 8px}
+.ship-card .mini-track{margin:0 0 6px}
 .ms{position:relative;display:flex;gap:12px;padding:0 0 14px}
 .ms:not(:last-child)::before{content:"";position:absolute;left:12px;top:26px;bottom:2px;width:2px;background:var(--line)}
 .ms.done:not(:last-child)::before{background:var(--brand)}

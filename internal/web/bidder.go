@@ -137,6 +137,7 @@ type bidderListData struct {
 	Tab     string
 	Tenders []*app.ForwarderTender
 	Counts  map[string]int
+	Ship    map[int64]*app.ShipProgress // awarded containers' milestones
 }
 
 func (s *Server) bidderTenders(w http.ResponseWriter, r *http.Request) {
@@ -158,6 +159,13 @@ func (s *Server) bidderTenders(w http.ResponseWriter, r *http.Request) {
 			d.Tenders = ts
 		}
 	}
+	var ids []int64
+	for _, t := range d.Tenders {
+		if t.Result == "won" {
+			ids = append(ids, t.ContainerID)
+		}
+	}
+	d.Ship, _ = s.app.ShipmentProgress(ctx, ids)
 	title := map[string]string{"open": "Open tenders", "mine": "My bids", "awarded": "Awarded to you"}[tab]
 	s.render(w, r, "bidder/tenders", s.page(r, title, d))
 }

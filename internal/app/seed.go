@@ -342,6 +342,56 @@ func (a *App) SeedDemo(ctx context.Context) error {
 	if _, err := a.IssueDueInvoices(ctx); err != nil {
 		return err
 	}
+	// Post-B/L milestones for the awarded history, as far as the dates allow:
+	// gate-in at the CFS cut-off, ATD/ATA from the vessel, customs/BOI two days
+	// after arrival, ready for pickup the day after.
+	{
+		rows, err := q.Query(ctx, `SELECT t.id, t.container_id, s.cfs_cutoff, v.etd, v.eta, COALESCE((SELECT u.id FROM bids b JOIN users u ON u.company_id=b.company_id WHERE b.id=t.awarded_bid_id ORDER BY u.id LIMIT 1),0)
+			FROM tenders t JOIN containers c ON c.id=t.container_id JOIN sailings s ON s.id=c.sailing_id JOIN vessel_options v ON v.id=t.vessel_id WHERE t.status='awarded'`)
+		if err != nil {
+			return err
+		}
+		type ms struct {
+			tid, cid, by  int64
+			cut, etd, eta time.Time
+		}
+		var list []ms
+		for rows.Next() {
+			var m ms
+			if err := rows.Scan(&m.tid, &m.cid, &m.cut, &m.etd, &m.eta, &m.by); err != nil {
+				rows.Close()
+				return err
+			}
+			list = append(list, m)
+		}
+		rows.Close()
+		refs := map[domain.MilestoneKind]string{domain.MsCargoReceivedCFS: "GI-%d", domain.MsVesselDeparted: "BL-EIM-%d", domain.MsCustomsBOICleared: "CUSDEC-%d"}
+		for _, m := range list {
+			at := map[domain.MilestoneKind]time.Time{
+				domain.MsCargoReceivedCFS:  m.cut,
+				domain.MsVesselDeparted:    m.etd,
+				domain.MsArrivedColombo:    m.eta,
+				domain.MsCustomsBOICleared: m.eta.Add(50 * time.Hour),
+				domain.MsDestuffedReady:    m.eta.Add(74 * time.Hour),
+			}
+			for _, k := range domain.Milestones {
+				if at[k].After(now) {
+					break
+				}
+				ref := ""
+				if f, ok := refs[k]; ok {
+					ref = fmt.Sprintf(f, 4100+m.cid)
+				}
+				var by any
+				if m.by != 0 {
+					by = m.by
+				}
+				_, err := q.Exec(ctx, `INSERT INTO shipment_milestones(container_id,tender_id,kind,seq,occurred_at,reference,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+					m.cid, m.tid, k, k.Seq(), at[k], ref, by)
+				must(err)
+			}
+		}
+	}
 	_, _ = q.Exec(ctx, `UPDATE invoices SET status='paid', paid_at=issued_at + interval '5 days' WHERE issued_at < now() - interval '1 second' AND booking_id IN (
 		SELECT b.id FROM bookings b JOIN sailings s ON s.id=b.sailing_id WHERE s.cfs_cutoff < $1)`, now.AddDate(0, 0, -10))
 

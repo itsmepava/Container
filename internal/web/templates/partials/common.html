@@ -73,7 +73,7 @@
   <form method="post" action="{{.Action}}" class="ms-form" data-keep-scroll>{{template "csrf" .CSRF}}
     <input type="hidden" name="kind" value="{{$n.Kind}}">
     <div class="eyebrow green" style="margin-bottom:6px">{{if .Staff}}Record on the forwarder's behalf{{else}}Next step{{end}}: {{$n.Short}}</div>
-    <div class="grid cols-2" style="gap:10px">
+    <div class="ms-fields">
       <div class="field"><label for="ms-at">When</label><input id="ms-at" name="at" type="datetime-local" value="{{local .Now}}" max="{{local .Now}}"></div>
       <div class="field"><label for="ms-ref">Reference <span class="faint">(optional)</span></label><input id="ms-ref" name="reference" maxlength="80" placeholder="{{if eq (printf "%s" $n.Kind) "customs_boi_cleared"}}CUSDEC / BOI no.{{else if eq (printf "%s" $n.Kind) "vessel_departed"}}B/L no.{{else}}Gate-in or receipt no.{{end}}"></div>
     </div>
@@ -83,3 +83,9 @@
   {{else if $t.Complete}}<p class="small green" style="margin:8px 0 0">All milestones recorded: cargo is ready for pickup.</p>{{end}}
 </section>
 {{end}}
+
+{{/* One-line shipment status for lists. Arg: *app.ShipProgress */}}
+{{define "ship-line"}}{{if .Complete}}<span class="green">Ready for pickup</span>{{if .At}} <span class="faint">· {{dtp .At}}</span>{{end}}{{else}}<b class="ink">{{.LatestLabel}}</b>{{if .At}} <span class="faint">· {{dtp .At}}</span>{{end}}<div class="faint small">Next: {{.NextLabel}} · {{.Done}}/{{.Total}}</div>{{end}}{{end}}
+
+{{/* Five-segment milestone track. Arg: *app.ShipProgress */}}
+{{define "ship-track"}}{{$p := .}}<div class="mini-track" title="{{$p.Done}} of {{$p.Total}} shipment milestones">{{range $i := seq $p.Total}}<span class="{{if lt $i $p.Done}}done{{else if eq $i $p.Done}}now{{end}}"></span>{{end}}</div>{{end}}

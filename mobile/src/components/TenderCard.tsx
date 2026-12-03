@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Pill, Row } from '@/components/ui';
-import { Tender } from '@/lib/api';
+import { ShipmentSummary, Tender } from '@/lib/api';
 import { day, money, until } from '@/lib/format';
 import { useTheme } from '@/lib/theme';
 
@@ -12,6 +12,30 @@ function Stat({ label, value }: { label: string; value: string }) {
     <View style={{ flex: 1 }}>
       <Text style={{ fontSize: 16, fontWeight: '800', color: t.ink }}>{value}</Text>
       <Text style={{ fontSize: 12, color: t.muted }}>{label}</Text>
+    </View>
+  );
+}
+
+/** Five-segment milestone bar with the latest and next step. */
+export function ShipmentBar({ s }: { s: ShipmentSummary }) {
+  const t = useTheme();
+  const complete = s.done >= s.total;
+  return (
+    <View testID="shipment-bar" style={{ gap: 6 }}>
+      <Row style={{ gap: 4 }}>
+        {Array.from({ length: s.total }, (_, i) => (
+          <View key={i} style={{ flex: 1, height: 5, borderRadius: 99, backgroundColor: i < s.done ? t.accent : t.line, opacity: i === s.done ? 0.5 : 1 }} />
+        ))}
+      </Row>
+      {complete ? (
+        <Text style={{ color: t.green, fontWeight: '600' }}>All milestones recorded · ready for pickup</Text>
+      ) : (
+        <Text style={{ color: t.ink }}>
+          <Text style={{ color: t.muted }}>{s.latest} · </Text>
+          <Text style={{ fontWeight: '700' }}>Next: {s.next}</Text>
+          <Text style={{ color: t.muted }}> ({s.done}/{s.total})</Text>
+        </Text>
+      )}
     </View>
   );
 }
@@ -43,7 +67,9 @@ export function TenderCard({ tender, href }: { tender: Tender; href?: string }) 
           <Stat label="volume" value={`${tender.cbm.toFixed(1)} CBM`} />
           <Stat label="weight" value={`${tender.tonnes.toFixed(1)} t`} />
         </Row>
-        {tender.result === 'won' ? (
+        {tender.result === 'won' && tender.shipment ? (
+          <ShipmentBar s={tender.shipment} />
+        ) : tender.result === 'won' ? (
           <Text style={{ color: t.green, fontWeight: '600' }}>You won at USD {money(tender.wonAmount ?? 0)} · see shippers and upload your booking confirmation</Text>
         ) : tender.open ? (
           <Text style={{ color: t.amber, fontWeight: '600' }}>

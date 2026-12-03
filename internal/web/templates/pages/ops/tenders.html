@@ -19,7 +19,7 @@
     <td class="right mono">{{n1 .CBM}} CBM<div class="faint small">{{tonnes .Kg}} t · {{.Lots}} lots</div></td>
     <td class="right">{{.BidCount}}</td>
     <td>{{dt .ClosesAt}}{{if eq .Status "open"}}<div class="faint small"><span data-countdown="{{iso .ClosesAt}}"></span> left</div>{{end}}</td>
-    <td>{{if eq .Status "closed"}}<span class="pill amber">Award now</span>{{else}}{{template "status-pill" .StatusLabel}}{{end}}</td>
+    <td>{{if eq .Status "closed"}}<span class="pill amber">Award now</span>{{else}}{{template "status-pill" .StatusLabel}}{{end}}{{with index $.D.Ship .ContainerID}}<div class="small" style="margin-top:4px" title="Shipment after B/L">{{if .Complete}}<span class="green">Ready for pickup</span>{{else}}<span class="muted">{{.LatestLabel}}</span> <span class="faint">{{.Done}}/{{.Total}}</span>{{end}}</div>{{end}}</td>
   </tr>
   {{end}}
   </tbody>

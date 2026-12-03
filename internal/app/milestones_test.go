@@ -22,6 +22,13 @@ func TestShipmentMilestones(t *testing.T) {
 		WHERE t.status='awarded' ORDER BY t.id DESC LIMIT 1`).Scan(&tid, &cid, &winnerCo); err != nil {
 		t.Fatal(err)
 	}
+	// The demo seed records milestones on past awards; start this one afresh.
+	if _, err := a.DB.Exec(ctx, `DELETE FROM shipment_milestones WHERE container_id=$1`, cid); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := a.ShipmentProgress(ctx, []int64{cid}); p[cid] == nil || p[cid].Done != 0 || p[cid].LatestLabel() == "" {
+		t.Fatalf("progress of a fresh award: %+v", p[cid])
+	}
 	us, _ := a.UsersWhere(ctx, "u.company_id=$1", winnerCo)
 	winner := us[0]
 	others, _ := a.UsersWhere(ctx, "u.role='forwarder' AND u.company_id<>$1 AND u.company_id IS NOT NULL", winnerCo)
